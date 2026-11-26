@@ -1,10 +1,22 @@
-type BrandKey = "rmwapps" | "zonaloket" | "loketkuota" | "rmwindonesia";
+type BrandKey =
+  | "rmwapps"
+  | "zonaloket"
+  | "loketkuota"
+  | "rmwindonesia"
+  | "inframobile"
+  | "rumahpulsa"
+  | "talentamobile"
+  | "affmobile";
 
 const BRAND_KEYS: BrandKey[] = [
   "rmwapps",
   "zonaloket",
   "loketkuota",
   "rmwindonesia",
+  "inframobile",
+  "rumahpulsa",
+  "talentamobile",
+  "affmobile",
 ];
 
 const ASSET_EXTENSIONS = new Set([

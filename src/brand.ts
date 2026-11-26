@@ -1,4 +1,12 @@
-export type BrandKey = "rmwapps" | "zonaloket" | "loketkuota" | "rmwindonesia";
+export type BrandKey =
+  | "rmwapps"
+  | "zonaloket"
+  | "loketkuota"
+  | "rmwindonesia"
+  | "inframobile"
+  | "rumahpulsa"
+  | "talentamobile"
+  | "affmobile";
 
 export const BRAND_THEMES: Record<BrandKey, Record<string, string>> = {
   rmwapps: {
@@ -49,6 +57,54 @@ export const BRAND_THEMES: Record<BrandKey, Record<string, string>> = {
     "800": "76,24,141",
     "900": "55,18,103",
   },
+  inframobile: {
+    "50": "232,238,255",
+    "100": "207,218,255",
+    "200": "156,178,255",
+    "300": "105,137,255",
+    "400": "54,96,255",
+    "500": "12,74,255",
+    "600": "10,63,217",
+    "700": "8,52,179",
+    "800": "6,41,141",
+    "900": "4,30,103",
+  },
+  rumahpulsa: {
+    "50": "254,226,226",
+    "100": "252,202,202",
+    "200": "249,150,150",
+    "300": "246,99,99",
+    "400": "227,59,49",
+    "500": "208,19,0",
+    "600": "177,16,0",
+    "700": "146,13,0",
+    "800": "115,10,0",
+    "900": "84,7,0",
+  },
+  talentamobile: {
+    "50": "254,230,239",
+    "100": "253,204,220",
+    "200": "250,153,181",
+    "300": "247,102,142",
+    "400": "234,56,106",
+    "500": "223,14,92",
+    "600": "190,12,78",
+    "700": "158,10,65",
+    "800": "125,8,52",
+    "900": "93,6,39",
+  },
+  affmobile: {
+    "50": "254,230,229",
+    "100": "253,204,202",
+    "200": "250,153,150",
+    "300": "247,99,96",
+    "400": "226,57,49",
+    "500": "207,19,0",
+    "600": "176,16,0",
+    "700": "145,13,0",
+    "800": "114,10,0",
+    "900": "83,7,0",
+  },
 };
 
 /** APK display name for each brand */
@@ -57,6 +113,10 @@ export const BRAND_APK_NAME: Record<BrandKey, string> = {
   zonaloket: "Zona Loket Kuota",
   rmwindonesia: "RMW Indonesia",
   loketkuota: "Loket Kuota",
+  inframobile: "Infra Mobile",
+  rumahpulsa: "Rumah Pulsa",
+  talentamobile: "Talenta Mobile",
+  affmobile: "AFF Mobile",
 };
 
 /** Primary hex color for each brand (used for spinner, etc.) */
@@ -65,6 +125,10 @@ export const BRAND_PRIMARY_HEX: Record<BrandKey, string> = {
   zonaloket: "#d01300",
   loketkuota: "#00bdf2",
   rmwindonesia: "#8b2aff",
+  inframobile: "#0c4aff",
+  rumahpulsa: "#d01300",
+  talentamobile: "#df0e5c",
+  affmobile: "#cf1300",
 };
 
 export function detectBrand(): BrandKey {
