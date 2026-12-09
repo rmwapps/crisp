@@ -16,6 +16,12 @@ Never give it a `VITE_` prefix — Vite inlines those into the public bundle.
 Without the key the endpoint answers `503 reseller_lookup_not_configured`, the
 client logs it and the chat opens exactly as before (name + `idmember` only).
 
+**Current state:** the code is deployed, the var is not set yet. Changing an env
+var in Vercel needs its own redeploy before the edge function sees it — so set
+`RESELLER_API_KEY`, then redeploy (a push, or "Redeploy" on the deployment).
+Until then `/api/reseller` stays `503` and the desk shows `apk`, `brand`,
+`idmember` — i.e. the previous behaviour, no errors on screen.
+
 ### Why the lookup is not in the browser
 
 The reseller API needs a bearer key. A client-side call would ship the key in
