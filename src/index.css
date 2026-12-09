@@ -236,25 +236,35 @@ body {
 
 /* ── Attachments ────────────────────────────────── */
 
+/* Attachments are capped by a fixed length, never by a percentage: a
+   percentage max-width behaves as `none` during intrinsic sizing, so a large
+   photo inflated the bubble to the 520px cap and then sat at the left of a
+   stretched anchor — the gap the screenshot showed. A fixed cap keeps the
+   stack hugging its content. */
+
 .files {
     display: flex;
     flex-direction: column;
+    align-items: flex-start;
     gap: 6px;
     margin-top: 6px;
+    max-width: 100%;
 }
 
 .file-image {
     display: block;
     width: auto;
     height: auto;
-    max-width: min(240px, 100%);
+    max-width: 240px;
+    max-height: 320px;
     border: 1px solid var(--line);
     border-radius: 8px;
 }
 
 .file-audio {
     display: block;
-    width: min(260px, 100%);
+    width: 260px;
+    max-width: 100%;
 }
 
 .file-link {
@@ -279,13 +289,15 @@ body {
 
 .bubble .msg-image-link {
     display: block;
+    max-width: 320px;
 }
 
 .bubble .msg-image {
     display: block;
     width: auto;
     height: auto;
-    max-width: min(320px, 100%);
+    /* Capped by a fixed length for the same reason as .file-image. */
+    max-width: 320px;
     max-height: 240px;
     border-radius: 8px;
     object-fit: contain;
