@@ -22,6 +22,23 @@ var in Vercel needs its own redeploy before the edge function sees it — so set
 Until then `/api/reseller` stays `503` and the desk shows `apk`, `brand`,
 `idmember` — i.e. the previous behaviour, no errors on screen.
 
+**Scope the var to every environment you actually open.** Vercel vars are
+per-environment: a key added only to *Production* is invisible to the *Preview*
+deployments this branch produces, so a `dev` preview keeps answering `503
+reseller_lookup_not_configured` while production works. Set it for
+*Production and Preview* (or "All Environments").
+
+### Checking which half is missing
+
+Open `https://<deployment>/api/reseller` in the browser:
+
+| response | meaning |
+| --- | --- |
+| chat app's HTML | that deployment predates the endpoint (stale build/alias) |
+| `503 {"error":"reseller_lookup_not_configured"}` | code is live, env var missing in **this** environment |
+| `401 {"error":"authorization_required"}` | wired up; only the token is missing |
+| `401 {"error":"authorization_invalid"}` | token present but the brand's `CRISP_PRIVATE_KEY_BLOB_*` is missing/wrong |
+
 ### Why the lookup is not in the browser
 
 The reseller API needs a bearer key. A client-side call would ship the key in
