@@ -278,3 +278,12 @@ export function fallbackPhone(id: string): string {
     digits += parseInt(id.charAt(i), 16) % 10;
   return digits;
 }
+
+/**
+ * Agni's own widget names anonymous visitors `Visitor 6628`. Same convention,
+ * derived from the visitor id so the suffix matches the phone's tail.
+ */
+export function visitorTag(id: string): string {
+  const seed = parseInt(id.slice(0, 6) || "0", 16);
+  return String(seed % 10_000).padStart(4, "0");
+}

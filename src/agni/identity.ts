@@ -6,7 +6,8 @@ export interface Identity {
    * Decrypted member id, used as the visitor name.
    *
    * `null` when the Authorization header is missing or fails to decrypt: no
-   * name is invented and none is sent, so Agni keeps its own "Visitor".
+   * identity is invented. The session then opens under an anonymous
+   * `Visitor 1234` tag (Agni's own widget convention) instead.
    */
   name: string | null;
   source: "decrypt" | "none";

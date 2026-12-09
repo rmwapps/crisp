@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   fallbackPhone,
+  visitorTag,
   type AgniClient,
   type AgniMessage,
   type AgniSession,
@@ -309,7 +310,7 @@ export function useChat(
       try {
         if (!session) {
           session = await client.start({
-            name: resolved.name,
+            name: resolved.name ?? `Visitor ${visitorTag(visitor)}`,
             phone: fallbackPhone(visitor),
             email: null,
             avatar: null,
