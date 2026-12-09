@@ -47,6 +47,97 @@ export interface ResellerProfile {
 }
 
 export const RESELLER_ENDPOINT = "/api/reseller";
+export const RESELLER_TRANSACTIONS_ENDPOINT = "/api/reseller/transactions";
+
+/** Upstream sends `transaksi: [...]` with these four fields. */
+export interface TransactionRow {
+  kode?: number | string | null;
+  kode_produk?: string | null;
+  tgl_entri?: string | null;
+  tujuan?: string | null;
+}
+
+export interface Transaction {
+  kode: string;
+  produk: string;
+  waktu: string;
+  tujuan: string;
+}
+
+/** Never ask for more than a handful: the reply shows a short pick list. */
+export const TRANSACTION_LIMIT = 5;
+
+function scalar(value: unknown): string {
+  if (typeof value === "string") return value.trim();
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  return "";
+}
+
+export function pickTransaction(row: TransactionRow): Transaction | null {
+  const kode = scalar(row.kode);
+  if (!kode) return null;
+  return {
+    kode,
+    produk: scalar(row.kode_produk),
+    waktu: scalar(row.tgl_entri),
+    tujuan: scalar(row.tujuan),
+  };
+}
+
+export function pickTransactions(rows: unknown): Transaction[] {
+  if (!Array.isArray(rows)) return [];
+  const out: Transaction[] = [];
+  for (const row of rows) {
+    if (!row || typeof row !== "object") continue;
+    const picked = pickTransaction(row as TransactionRow);
+    if (picked) out.push(picked);
+    if (out.length >= TRANSACTION_LIMIT) break;
+  }
+  return out;
+}
+
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "Mei",
+  "Jun",
+  "Jul",
+  "Agu",
+  "Sep",
+  "Okt",
+  "Nov",
+  "Des",
+];
+
+/**
+ * `2026-12-08 14:42:33` → `08 Des 2026, 14.42`.
+ *
+ * Parsed by hand rather than through `Date`: the upstream stamps are local
+ * wall-clock time with no zone, and `new Date()` would shift them.
+ */
+export function formatTransactionTime(raw: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(raw);
+  if (!match) return raw;
+  const [, year, month, day, hour, minute] = match;
+  const label = MONTHS[Number(month) - 1] ?? month;
+  return `${day} ${label} ${year}, ${hour}.${minute}`;
+}
+
+/** The message a visitor sends after picking a transaction. */
+export function transactionMessage(
+  transaction: Transaction,
+  heading: string,
+): string {
+  const lines = [heading, `Kode: ${transaction.kode}`];
+  if (transaction.produk) lines.push(`Produk: ${transaction.produk}`);
+  if (transaction.tujuan) lines.push(`Nomor: ${transaction.tujuan}`);
+  if (transaction.waktu) {
+    lines.push(`Tanggal: ${formatTransactionTime(transaction.waktu)}`);
+  }
+  return lines.join("\n");
+}
 
 /** Trim, drop empties, so the desk never shows blank custom-data rows. */
 function text(value: unknown): string | null {

@@ -5,7 +5,8 @@ import { Thread } from "./components/Thread";
 import DebugPanel, { debug } from "./DebugPanel";
 import { createClient } from "./agni/api";
 import { CHAT_COPY } from "./agni/config";
-import { resolveIdentity } from "./agni/identity";
+import { resolveIdentity, type Identity } from "./agni/identity";
+import { fetchTransactions } from "./agni/resellerApi";
 import { PREFILL_DRAFT } from "./agni/prefill";
 import { useChat } from "./agni/useChat";
 import { useLinkInterceptor } from "./agni/useLinkInterceptor";
@@ -21,6 +22,35 @@ export default function App() {
   const client = useMemo(() => createClient(brand), [brand]);
   const identity = useMemo(() => resolveIdentity(brand), [brand]);
   const title = BRAND_APK_NAME[brand];
+
+  /**
+   * The same promise the chat boots from, mirrored into state: the quick
+   * replies need the reseller code as a *value* to build their message.
+   */
+  const [me, setMe] = useState<Identity | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    identity.then(
+      (value) => {
+        if (live) setMe(value);
+      },
+      () => {
+        if (live) setMe(null);
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [identity]);
+
+  const quickReplies = useMemo(
+    () => ({
+      code: me?.profile?.kode || me?.name || null,
+      loadTransactions: () => fetchTransactions(brand),
+    }),
+    [brand, me],
+  );
 
   useLayoutEffect(() => {
     applyBrandTheme(brand);
@@ -79,6 +109,7 @@ export default function App() {
         initialDraft={PREFILL_DRAFT}
         busy={chat.uploading || chat.sending}
         hidden={!chat.started}
+        quickReplies={quickReplies}
         onSend={chat.send}
         onAttach={chat.attach}
         onTyping={chat.typing}

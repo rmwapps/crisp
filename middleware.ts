@@ -1,7 +1,10 @@
 import { decryptAuthorization } from "./src/decrypt";
 import {
   RESELLER_ENDPOINT,
+  RESELLER_TRANSACTIONS_ENDPOINT,
+  TRANSACTION_LIMIT,
   pickProfile,
+  pickTransactions,
   type ResellerProfile,
   type ResellerRow,
 } from "./src/reseller";
@@ -152,24 +155,39 @@ async function fetchReseller(kode: string): Promise<ResellerProfile | null> {
   return pickProfile({ ...row, kode: row.kode || kode });
 }
 
-async function resellerResponse(
+/**
+ * Verify the caller's own signed token and return the reseller code inside it.
+ *
+ * Shared by every reseller endpoint: nothing in the request decides which code
+ * is read. A `?kode=` in the query is deliberately ignored — otherwise these
+ * endpoints would be a lookup oracle for other resellers' balances.
+ */
+async function verifiedCode(
   request: Request,
   url: URL,
   brand: BrandKey,
-): Promise<Response> {
+): Promise<{ ok: true; kode: string } | { ok: false; response: Response }> {
   if (!process.env.RESELLER_API_KEY) {
-    return json({ error: "reseller_lookup_not_configured" }, 503);
+    return {
+      ok: false,
+      response: json({ error: "reseller_lookup_not_configured" }, 503),
+    };
   }
 
   const auth =
     request.headers.get("authorization") ||
     url.searchParams.get("authorization") ||
     "";
-  if (!auth) return json({ error: "authorization_required" }, 401);
+  if (!auth) {
+    return {
+      ok: false,
+      response: json({ error: "authorization_required" }, 401),
+    };
+  }
 
   const { privateKeyBlob } = readBrandConfig(brand);
   if (!privateKeyBlob) {
-    return json({ error: "private_key_missing" }, 503);
+    return { ok: false, response: json({ error: "private_key_missing" }, 503) };
   }
 
   let kode = "";
@@ -177,11 +195,23 @@ async function resellerResponse(
     const payload = await decryptAuthorization(auth, privateKeyBlob);
     kode = String(payload.idmember || "").trim();
   } catch {
-    return json({ error: "authorization_invalid" }, 401);
+    return { ok: false, response: json({ error: "authorization_invalid" }, 401) };
   }
   if (!/^[A-Za-z0-9_-]{1,32}$/.test(kode)) {
-    return json({ error: "authorization_invalid" }, 401);
+    return { ok: false, response: json({ error: "authorization_invalid" }, 401) };
   }
+
+  return { ok: true, kode };
+}
+
+async function resellerResponse(
+  request: Request,
+  url: URL,
+  brand: BrandKey,
+): Promise<Response> {
+  const check = await verifiedCode(request, url, brand);
+  if (!check.ok) return check.response;
+  const kode = check.kode;
 
   const cacheKey = `${brand}:${kode}`;
   const cached = profileCache.get(cacheKey);
@@ -201,6 +231,55 @@ async function resellerResponse(
   return json({ profile, code: kode });
 }
 
+/**
+ * GET /api/reseller/transactions — the visitor's last few transactions, for
+ * the "cek transaksi" quick reply. Same token guard as the profile: the bearer
+ * key stays here and the code comes from the token, never from the query.
+ */
+async function transactionsResponse(
+  request: Request,
+  url: URL,
+  brand: BrandKey,
+): Promise<Response> {
+  const check = await verifiedCode(request, url, brand);
+  if (!check.ok) return check.response;
+  const kode = check.kode;
+
+  const asked = Number(url.searchParams.get("limit"));
+  const limit = Number.isFinite(asked)
+    ? Math.min(Math.max(Math.trunc(asked), 1), TRANSACTION_LIMIT)
+    : TRANSACTION_LIMIT;
+
+  const key = (process.env.RESELLER_API_KEY || "").trim();
+  const target =
+    `${RESELLER_ORIGIN}${RESELLER_PATH}/${encodeURIComponent(kode)}` +
+    `/transaksi?limit=${limit}`;
+
+  let payload: { transaksi?: unknown } | null = null;
+  try {
+    const response = await fetch(target, {
+      headers: {
+        Accept: "application/json",
+        "x-reseller-api-key": asBearer(key),
+      },
+    });
+    if (!response.ok) {
+      return json({ error: "transactions_unavailable", code: kode }, 502);
+    }
+    payload = (await response.json().catch(() => null)) as {
+      transaksi?: unknown;
+    } | null;
+  } catch {
+    return json({ error: "transactions_unavailable", code: kode }, 502);
+  }
+
+  // Live data, so no cache; only the row shape is whitelisted, never the payload.
+  return json({
+    code: kode,
+    transactions: pickTransactions(payload && payload.transaksi),
+  });
+}
+
 export default async function middleware(
   request: Request,
 ): Promise<Response | undefined> {
@@ -210,6 +289,10 @@ export default async function middleware(
   // Checked before the internal-bypass header: the bypass only exists so this
   // middleware's own `/index.html` fetch is not rewritten twice, and it must
   // never be a way past the token check on the profile endpoint.
+  if (url.pathname === RESELLER_TRANSACTIONS_ENDPOINT) {
+    return transactionsResponse(request, url, brand);
+  }
+
   if (url.pathname === RESELLER_ENDPOINT) {
     return resellerResponse(request, url, brand);
   }

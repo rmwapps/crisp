@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { QuickReplies, type QuickReplyConfig } from "./QuickReplies";
 
 /**
  * A phone sends with the button, never with the return key: the on-screen
@@ -18,6 +19,7 @@ export function Composer({
   initialDraft = "",
   busy,
   hidden,
+  quickReplies,
   onSend,
   onAttach,
   onTyping,
@@ -27,6 +29,8 @@ export function Composer({
   initialDraft?: string;
   busy: boolean;
   hidden: boolean;
+  /** Canned replies above the field; omitted when they should not show. */
+  quickReplies?: QuickReplyConfig;
   onSend(text: string): Promise<boolean>;
   onAttach(files: File[], text: string): Promise<boolean>;
   onTyping(text: string): void;
@@ -64,6 +68,18 @@ export function Composer({
 
   const canSend = draft.trim().length > 0 && !busy;
 
+  /**
+   * A quick reply writes into the draft, never into Agni: the visitor reviews
+   * the text (the reseller code, the chosen transaction) and presses send.
+   */
+  const insert = (text: string) => {
+    setDraft(text);
+    requestAnimationFrame(() => {
+      grow();
+      textarea.current?.focus();
+    });
+  };
+
   const submit = async () => {
     if (!canSend) return;
     const text = draft;
@@ -88,65 +104,76 @@ export function Composer({
   };
 
   return (
-    <footer id="composer" className="composer" hidden={hidden}>
-      <button
-        className="tool"
-        type="button"
-        aria-label="Lampirkan file"
-        title="Lampirkan file"
-        disabled={busy}
-        onClick={() => picker.current?.click()}
-      >
-        <svg viewBox="0 0 24 24">
-          <path d="M21 11.5l-8.4 8.4a5.5 5.5 0 0 1-7.8-7.8l9-9a3.7 3.7 0 0 1 5.2 5.2l-8.5 8.5a1.8 1.8 0 0 1-2.6-2.6l7.8-7.8" />
-        </svg>
-      </button>
-      <input
-        ref={picker}
-        type="file"
-        multiple
-        hidden
-        accept="image/*,audio/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv,.zip"
-        onChange={(event) => void attach(event.target.files)}
-      />
+    <div className="composer-shell" hidden={hidden}>
+      {quickReplies && (
+        <QuickReplies
+          config={quickReplies}
+          hideChips={draft.trim().length > 0}
+          disabled={busy}
+          onInsert={insert}
+        />
+      )}
 
-      {busy && <span className="uploading">Mengunggah…</span>}
+      <footer id="composer" className="composer">
+        <button
+          className="tool"
+          type="button"
+          aria-label="Lampirkan file"
+          title="Lampirkan file"
+          disabled={busy}
+          onClick={() => picker.current?.click()}
+        >
+          <svg viewBox="0 0 24 24">
+            <path d="M21 11.5l-8.4 8.4a5.5 5.5 0 0 1-7.8-7.8l9-9a3.7 3.7 0 0 1 5.2 5.2l-8.5 8.5a1.8 1.8 0 0 1-2.6-2.6l7.8-7.8" />
+          </svg>
+        </button>
+        <input
+          ref={picker}
+          type="file"
+          multiple
+          hidden
+          accept="image/*,audio/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv,.zip"
+          onChange={(event) => void attach(event.target.files)}
+        />
 
-      <textarea
-        ref={textarea}
-        id="draft"
-        rows={1}
-        placeholder={placeholder}
-        value={draft}
-        onChange={(event) => {
-          setDraft(event.target.value);
-          onTyping(event.target.value);
-          grow();
-        }}
-        onKeyDown={(event) => {
-          if (
-            event.key === "Enter" &&
-            !event.shiftKey &&
-            !isMobileComposer()
-          ) {
-            event.preventDefault();
-            void submit();
-          }
-        }}
-      />
+        {busy && <span className="uploading">Mengunggah…</span>}
 
-      <button
-        className="send"
-        id="send"
-        type="button"
-        aria-label="Kirim"
-        disabled={!canSend}
-        onClick={() => void submit()}
-      >
-        <svg viewBox="0 0 24 24">
-          <path d="M3.4 20.4l17.5-8.4L3.4 3.6l.1 6.6 12.3 1.8-12.3 1.8z" />
-        </svg>
-      </button>
-    </footer>
+        <textarea
+          ref={textarea}
+          id="draft"
+          rows={1}
+          placeholder={placeholder}
+          value={draft}
+          onChange={(event) => {
+            setDraft(event.target.value);
+            onTyping(event.target.value);
+            grow();
+          }}
+          onKeyDown={(event) => {
+            if (
+              event.key === "Enter" &&
+              !event.shiftKey &&
+              !isMobileComposer()
+            ) {
+              event.preventDefault();
+              void submit();
+            }
+          }}
+        />
+
+        <button
+          className="send"
+          id="send"
+          type="button"
+          aria-label="Kirim"
+          disabled={!canSend}
+          onClick={() => void submit()}
+        >
+          <svg viewBox="0 0 24 24">
+            <path d="M3.4 20.4l17.5-8.4L3.4 3.6l.1 6.6 12.3 1.8-12.3 1.8z" />
+          </svg>
+        </button>
+      </footer>
+    </div>
   );
 }

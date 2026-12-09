@@ -1,5 +1,29 @@
 # TODO
 
+## Quick replies
+
+**Status:** implemented — `src/components/QuickReplies.tsx`, copy in
+`src/agni/config.ts` (`QUICK_REPLIES`), transactions endpoint in `middleware.ts`.
+
+Three chips above the composer, shown until the visitor types something:
+
+| chip | fills the draft with |
+| --- | --- |
+| `Stok belum masuk` | "Mohon bantu isi, stok saya belum masuk." + a 12s non-blocking notice that top-ups usually land in 5–10 minutes |
+| `Cek transaksi` | opens the visitor's last 5 transactions (`/api/reseller/transactions`), the picked one becomes a message with kode, produk, nomor, tanggal |
+| `Transaksi dibatasi` | "Mohon bantu kendala transaksi dibatasi, ID saya adalah: <kode>" |
+
+**None of them send.** A tap only writes into the draft, same contract as
+`?message=` — the visitor reviews (their code, the transaction they picked) and
+presses send. The stock notice therefore has time to be read instead of turning
+into a ticket. Flip this later if you want the chips to send straight away; it
+is one `onSend(text)` call in `QuickReplies`.
+
+`GET /api/reseller/transactions?limit=5` reuses the profile's guard (own signed
+token → code from the token, bearer key stays server-side). Upstream is
+`/reseller/<kode>/transaksi?limit=n`, the limit clamped to 5, no cache, and only
+`kode`, `kode_produk`, `tgl_entri`, `tujuan` survive the whitelist.
+
 ## Reseller profile in `custom_data`
 
 **Status:** implemented — `middleware.ts` (`GET /api/reseller`),

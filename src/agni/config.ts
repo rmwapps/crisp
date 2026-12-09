@@ -23,3 +23,31 @@ export const CHAT_COPY = {
   retry: "Coba lagi",
   failed: "Percakapan gagal dimuat.",
 } as const;
+
+/**
+ * Canned replies above the composer.
+ *
+ * None of them send on their own: a tap fills the draft and the visitor presses
+ * send, same contract as `?message=` in prefill.ts. That is what gives the
+ * stock notice room to be read instead of landing in the desk as a ticket.
+ */
+export const QUICK_REPLIES = {
+  heading: "Balasan cepat",
+
+  stockLabel: "Stok belum masuk",
+  stockText: "Mohon bantu isi, stok saya belum masuk.",
+  stockNotice:
+    "Isi stok biasanya masuk dalam 5–10 menit. Cek dulu sebentar, pesannya sudah disiapkan di kolom bawah — kirim kalau ternyata masih belum masuk.",
+
+  transactionLabel: "Cek transaksi",
+  transactionHeading: "Mohon bantu cek transaksi saya",
+  transactionEmpty: "Belum ada transaksi yang bisa dipilih.",
+  transactionFailed: "Transaksi tidak bisa dimuat.",
+  loading: "Memuat transaksi…",
+  retry: "Coba lagi",
+  close: "Tutup",
+
+  limitedLabel: "Transaksi dibatasi",
+  limitedText: (code: string | null) =>
+    `Mohon bantu kendala transaksi dibatasi, ID saya adalah: ${code ?? ""}`.trim(),
+} as const;
