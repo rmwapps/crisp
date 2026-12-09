@@ -2,13 +2,26 @@
 
 ## `?message=` / `?text=` composer prefill
 
-**Status:** dropped from the Agni migration (2026-12-09) — undecided, not implemented.
+**Status:** implemented (option 1, prefill-only) — `src/agni/prefill.ts`. `?text=`
+is kept as the wa.me-style alias.
 
 The Crisp build read `?message=` (alias `?text=`) from the URL and prefilled the
 composer, then re-applied it on `chat:opened` because Crisp wiped the field. It
-never sent. The Agni port has no equivalent yet: Agni exposes only
-`$agni.push(['message', text])`, which **sends immediately**, so the old
-"prefill without sending" behaviour has to be built locally.
+never sent. The Agni port has no equivalent: Agni exposes only
+`$agni.push(['message', text])`, which **sends immediately**, so the "prefill
+without sending" behaviour is built locally instead.
+
+### How it works now
+
+- `src/agni/prefill.ts` reads the param once at module load, normalises CRLF,
+  trims and caps at 2000 chars.
+- `App` passes it as `initialDraft`; `Composer` seeds `useState` from it, so the
+  draft survives re-renders, the session boot and `retry()`.
+- Nothing is sent. The visitor presses send.
+- The composer is hidden until the session is admitted; a `hidden` effect
+  re-measures the textarea so a prefilled draft is at full height the moment it
+  appears (a hidden textarea reports `scrollHeight` 0).
+- The URL is left untouched: a reload re-prefills, same as `wa.me`.
 
 ### Open questions
 
@@ -18,7 +31,7 @@ never sent. The Agni port has no equivalent yet: Agni exposes only
   `Halo, saya mau tanya pesanan #12345`) or a system note that must be delivered
   without confirmation?
 
-### Options
+### Options (kept for reference; option 1 shipped)
 
 1. **Prefill only (parity with Crisp).** Read the param at boot, seed the
    Composer's React state, keep focus off the field. Visitor presses send.
@@ -30,7 +43,7 @@ never sent. The Agni port has no equivalent yet: Agni exposes only
    `&send=1`. Use when the text is a system note rather than something the
    visitor typed.
 
-### Implementation notes (for option 1 or 3)
+### Implementation notes (as shipped)
 
 - Seed from React state, not `textarea.value`: the composer stays mounted while
   the session boots, so a direct DOM write is lost on re-render.

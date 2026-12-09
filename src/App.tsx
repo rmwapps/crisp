@@ -6,6 +6,7 @@ import DebugPanel, { debug } from "./DebugPanel";
 import { createClient } from "./agni/api";
 import { CHAT_COPY } from "./agni/config";
 import { resolveIdentity } from "./agni/identity";
+import { PREFILL_DRAFT } from "./agni/prefill";
 import { useChat } from "./agni/useChat";
 import { useLinkInterceptor } from "./agni/useLinkInterceptor";
 import {
@@ -75,6 +76,7 @@ export default function App() {
 
       <Composer
         placeholder={CHAT_COPY.placeholder}
+        initialDraft={PREFILL_DRAFT}
         busy={chat.uploading || chat.sending}
         hidden={!chat.started}
         onSend={chat.send}

@@ -15,6 +15,7 @@ function isMobileComposer(): boolean {
 
 export function Composer({
   placeholder,
+  initialDraft = "",
   busy,
   hidden,
   onSend,
@@ -22,13 +23,15 @@ export function Composer({
   onTyping,
 }: {
   placeholder: string;
+  /** `?message=` / `?text=` text from the host app; fills the box, never sends. */
+  initialDraft?: string;
   busy: boolean;
   hidden: boolean;
   onSend(text: string): Promise<boolean>;
   onAttach(files: File[], text: string): Promise<boolean>;
   onTyping(text: string): void;
 }) {
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(initialDraft);
   const textarea = useRef<HTMLTextAreaElement | null>(null);
   const picker = useRef<HTMLInputElement | null>(null);
 
@@ -48,6 +51,16 @@ export function Composer({
     window.addEventListener("resize", grow);
     return () => window.removeEventListener("resize", grow);
   }, []);
+
+  /**
+   * A hidden textarea reports scrollHeight 0, so the first useful measurement
+   * only happens once the session is admitted and the composer is shown. A
+   * prefilled draft must be at full height the moment it appears.
+   */
+  useEffect(() => {
+    if (hidden) return;
+    requestAnimationFrame(grow);
+  }, [hidden]);
 
   const canSend = draft.trim().length > 0 && !busy;
 
