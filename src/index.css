@@ -1,86 +1,432 @@
 @import "tailwindcss";
 
 /* ===============================================
-   Crisp Full-Screen Override Styles
-   These override Crisp's embedded widget CSS
-   to make the chat fill the entire container.
+   Agni support chat — full-screen, brand-themed.
+
+   The brand palette is pushed onto :root at runtime
+   (src/brand.ts → applyBrandTheme), so nothing here
+   names a colour. Lay-out follows Agni's hosted
+   support page; the voice-note recorder is gone.
    =============================================== */
+
+:root {
+    --accent: #007eb1;
+    --accent-bright: #0094d0;
+    --accent-ink: #ffffff;
+    --bg: #f4f4f5;
+    --surface: #ffffff;
+    --ink: #18181b;
+    --muted: #71717a;
+    --line: #e4e4e7;
+    --agent-bubble: #ffffff;
+    --danger: #b91c1c;
+    --danger-bg: #fef2f2;
+}
+
+* {
+    box-sizing: border-box;
+}
 
 html,
 body,
 #root {
     margin: 0;
     padding: 0;
-    width: 100%;
     height: 100%;
+    width: 100%;
+}
+
+body {
+    background: var(--bg);
+    color: var(--ink);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+        sans-serif;
+    overscroll-behavior: none;
+    -webkit-text-size-adjust: 100%;
+}
+
+#root {
+    height: 100dvh;
     overflow: hidden;
 }
 
-/* --- Root Crisp container --- */
-.crisp-client {
-    position: fixed !important;
-    inset: 0 !important;
-    width: 100vw !important;
-    height: 100dvh !important;
-    z-index: 2147483000 !important;
-    display: flex !important;
-    align-items: stretch !important;
-    justify-content: stretch !important;
+.chat-app {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background: var(--bg);
 }
 
-/* --- The chatbox wrapper (inside .crisp-client) --- */
-#crisp-chatbox,
-.cc-165wh[data-hidden="false"],
-.cc-165wh:not([data-hidden="true"]) {
-    position: absolute !important;
-    inset: 0 !important;
-    width: 100% !important;
-    height: 100% !important;
-    max-width: 100% !important;
-    max-height: 100% !important;
-    display: flex !important;
-    align-items: stretch !important;
-    justify-content: stretch !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
+/* ── Header ─────────────────────────────────────── */
+
+.chat-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    flex: none;
 }
 
-/* --- The chat window panel --- */
-.cc-w7v18 {
-    width: 100% !important;
-    height: 100% !important;
-    max-width: 100% !important;
-    max-height: 100% !important;
-    position: absolute !important;
-    inset: 0 !important;
-    border-radius: 0 !important;
+.chat-mark {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    background: #ffffff26;
+    flex: none;
 }
 
-/* --- Hide the floating bubble/button area --- */
-.cc-lk42u,
-.cc-2ob4j,
-.cc-13wro[data-visible="false"],
-.cc-13wro[data-maximized="true"] {
-    /* Keep visible for the tooltip/entice bar if needed,
-     but we override positioning to be inline */
+.chat-mark svg {
+    width: 18px;
+    height: 18px;
+    fill: currentColor;
 }
 
-/* --- Override the channel dropdown position --- */
-/* Ensure the chat interface is at full height */
-.cc-1mh91 {
-    height: 100% !important;
-    max-height: 100% !important;
+.chat-head-text {
+    min-width: 0;
 }
 
-/* --- Ensure the message list fills available space --- */
-[class*="cc-"] .cc-1gl3c,
-[class*="cc-"] .cc-1yjqi {
-    flex: 1 1 auto !important;
-    min-height: 0 !important;
+.chat-head h1 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
-/* --- Hide Crisp's own scroll lock on <html> --- */
-html.cc-1rplw {
-    position: static !important;
-    overflow: auto !important;
+.chat-head p {
+    margin: 1px 0 0;
+    font-size: 11px;
+    opacity: 0.85;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* ── Thread ─────────────────────────────────────── */
+
+.thread {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 14px 16px 16px;
+    display: flex;
+    flex-direction: column;
+}
+
+.intro {
+    margin: auto;
+    max-width: 320px;
+    text-align: center;
+}
+
+.intro h2 {
+    margin: 0 0 4px;
+    font-size: 16px;
+}
+
+.intro p {
+    margin: 0 0 14px;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.intro button {
+    appearance: none;
+    border: 0;
+    border-radius: 8px;
+    padding: 9px 18px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+/* Bubble widths live on `.stack`, never on `.bubble`: a percentage max-width
+   inside an auto-width flex item is circular, and WebKit resolves it against
+   the indefinite box — which collapsed every bubble to one character per line.
+   The stack's max-width resolves against the row, which has a definite width. */
+
+.row {
+    display: flex;
+    margin-top: 10px;
+}
+
+.row:first-child {
+    margin-top: 0;
+}
+
+.row.out {
+    justify-content: flex-end;
+}
+
+/* Consecutive messages from one author read as one block. */
+.row.grouped {
+    margin-top: 3px;
+}
+
+.stack {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    max-width: min(80%, 520px);
+    min-width: 0;
+}
+
+.row.out .stack {
+    align-items: flex-end;
+}
+
+.bubble {
+    padding: 8px 12px;
+    border-radius: 14px;
+    font-size: 13.5px;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    box-shadow: 0 1px 2px #1c191708;
+}
+
+.row.in .bubble {
+    background: var(--agent-bubble);
+    border: 1px solid var(--line);
+    border-bottom-left-radius: 4px;
+}
+
+.row.out .bubble {
+    background: var(--accent);
+    color: var(--accent-ink);
+    border-bottom-right-radius: 4px;
+}
+
+/* The side that continues the block keeps a soft corner instead. */
+.row.grouped.in .bubble {
+    border-top-left-radius: 6px;
+}
+
+.row.grouped.out .bubble {
+    border-top-right-radius: 6px;
+}
+
+.who {
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--muted);
+    margin: 0 0 3px 2px;
+}
+
+.time {
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 3px;
+    padding: 0 2px;
+}
+
+.row.out .time {
+    text-align: right;
+}
+
+/* ── Attachments ────────────────────────────────── */
+
+.files {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 6px;
+}
+
+.file-image {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: min(240px, 100%);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+}
+
+.file-audio {
+    display: block;
+    width: min(260px, 100%);
+}
+
+.file-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    color: inherit;
+    font-size: 12px;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+.file-link:hover {
+    border-color: var(--accent-bright);
+}
+
+/* ── Markdown inside a bubble ───────────────────── */
+
+.bubble .msg-image-link {
+    display: block;
+}
+
+.bubble .msg-image {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: min(320px, 100%);
+    max-height: 240px;
+    border-radius: 8px;
+    object-fit: contain;
+}
+
+.bubble .msg-code {
+    margin: 3px 0;
+    padding: 7px 9px;
+    border-radius: 8px;
+    background: #27272a;
+    color: #f4f4f5;
+    font-size: 11.5px;
+    overflow-x: auto;
+    white-space: pre;
+}
+
+.bubble .msg-inline-code {
+    padding: 0 3px;
+    border-radius: 4px;
+    background: #1c191714;
+    font-size: 12px;
+}
+
+.row.out .bubble .msg-inline-code {
+    background: #ffffff2b;
+}
+
+.bubble .msg-link {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+/* ── Error bar ──────────────────────────────────── */
+
+.error {
+    flex: none;
+    margin: 0 16px 8px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--danger-bg);
+    color: var(--danger);
+    font-size: 12px;
+    cursor: pointer;
+}
+
+/* ── Composer ───────────────────────────────────── */
+
+.composer {
+    flex: none;
+    display: flex;
+    gap: 8px;
+    align-items: flex-end;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--line);
+    background: var(--bg);
+}
+
+.composer textarea {
+    flex: 1;
+    resize: none;
+    /* The script writes the height up to 40% of the viewport. */
+    max-height: 40vh;
+    overflow-y: hidden;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface);
+    color: inherit;
+    font: inherit;
+    outline: none;
+}
+
+.composer textarea:focus {
+    border-color: var(--accent-bright);
+}
+
+.send {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    flex: none;
+    border: 0;
+    border-radius: 10px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    cursor: pointer;
+}
+
+.send:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.send svg {
+    width: 16px;
+    height: 16px;
+    fill: currentColor;
+}
+
+.tool {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 38px;
+    flex: none;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--muted);
+    cursor: pointer;
+}
+
+.tool:hover {
+    color: var(--accent);
+    border-color: var(--accent-bright);
+}
+
+.tool:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.tool svg {
+    width: 17px;
+    height: 17px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.uploading {
+    flex: none;
+    align-self: center;
+    font-size: 11px;
+    color: var(--muted);
+}
+
+[hidden] {
+    display: none !important;
 }

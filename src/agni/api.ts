@@ -1,0 +1,280 @@
+import { AGNI_API, AGNI_WEBSITE_ID } from "./config";
+
+// ═══════════════════════════════════════════════════════════
+//  Wire types (same shapes Agni's hosted page uses)
+// ═══════════════════════════════════════════════════════════
+
+export interface AgniAttachment {
+  id: string;
+  url: string;
+  kind: string;
+  file_name?: string | null;
+}
+
+export interface AgniMessage {
+  id: string;
+  body?: string | null;
+  author_kind?: string | null;
+  author?: { name?: string | null } | null;
+  created_at: string;
+  attachments?: AgniAttachment[] | null;
+}
+
+export interface AgniSession {
+  token?: string | null;
+  conversation?: unknown;
+  customer?: { name?: string | null } | null;
+}
+
+export interface SessionInput {
+  /** Omitted when the Authorization header failed to decrypt. */
+  name?: string | null;
+  phone: string;
+  email?: string | null;
+  avatar?: string | null;
+  customData?: Record<string, unknown>;
+  visitor: string;
+}
+
+interface RequestInit {
+  method?: string;
+  body?: unknown;
+}
+
+export interface AgniClient {
+  readonly websiteId: string;
+  readonly visitorKey: string;
+  apiOrigin(): string;
+  visitorId(): string;
+  token(): string;
+  rememberToken(value: string): void;
+  request<T>(path: string, init?: RequestInit): Promise<T>;
+  resume(): Promise<AgniSession | null>;
+  start(input: SessionInput): Promise<AgniSession>;
+  messages(limit?: number): Promise<AgniMessage[]>;
+  send(body: string, attachmentIds: string[]): Promise<AgniMessage>;
+  markRead(): void;
+  upload(file: Blob, name: string): Promise<string | null>;
+  attachmentURL(attachment: AgniAttachment): Promise<string>;
+  socketURL(): string;
+}
+
+// ═══════════════════════════════════════════════════════════
+//  localStorage — private mode keeps the session for the tab
+// ═══════════════════════════════════════════════════════════
+
+function readStore(key: string): string {
+  try {
+    return localStorage.getItem(key) || "";
+  } catch {
+    return "";
+  }
+}
+
+function writeStore(key: string, value: string): void {
+  try {
+    if (value) localStorage.setItem(key, value);
+    else localStorage.removeItem(key);
+  } catch {
+    /* the session lasts as long as the tab */
+  }
+}
+
+function hex(bytes: Uint8Array): string {
+  let out = "";
+  for (let i = 0; i < bytes.length; i++)
+    out += bytes[i]!.toString(16).padStart(2, "0");
+  return out;
+}
+
+// ═══════════════════════════════════════════════════════════
+//  Client
+// ═══════════════════════════════════════════════════════════
+
+/**
+ * Storage keys carry the brand: the eight brands share one origin, and a
+ * visitor on rmwapps must not resume a zonaloket conversation.
+ */
+export function createClient(brand: string): AgniClient {
+  const api = AGNI_API.replace(/\/$/, "");
+  const visitorKey = `agni_visitor_${AGNI_WEBSITE_ID}_${brand}`;
+  const tokenKey = `agni_token_${AGNI_WEBSITE_ID}_${brand}`;
+  const blobs = new Map<string, string>();
+
+  const apiOrigin = (): string => {
+    try {
+      return new URL(api, window.location.href).origin;
+    } catch {
+      return window.location.origin;
+    }
+  };
+
+  function token(): string {
+    return readStore(tokenKey);
+  }
+
+  function visitorId(): string {
+    const saved = readStore(visitorKey);
+    if (saved.length >= 16) return saved;
+    const bytes = new Uint8Array(16);
+    crypto.getRandomValues(bytes);
+    const id = hex(bytes);
+    writeStore(visitorKey, id);
+    return id;
+  }
+
+  function request<T>(path: string, init?: RequestInit): Promise<T> {
+    const headers: Record<string, string> = { Accept: "application/json" };
+    const body = init?.body ?? null;
+    if (body !== null) headers["Content-Type"] = "application/json";
+    const bearer = token();
+    if (bearer) headers.Authorization = `Bearer ${bearer}`;
+
+    return fetch(api + path, {
+      method: init?.method || "GET",
+      headers,
+      body: body === null ? undefined : JSON.stringify(body),
+    }).then((response) =>
+      response
+        .json()
+        .catch(() => null)
+        .then((payload) => {
+          if (!response.ok) {
+            const message =
+              (payload && payload.error && payload.error.message) ||
+              `Request failed (${response.status})`;
+            throw new Error(message);
+          }
+          return payload as T;
+        }),
+    );
+  }
+
+  return {
+    websiteId: AGNI_WEBSITE_ID,
+    visitorKey,
+    apiOrigin,
+    visitorId,
+    token,
+    rememberToken: (value: string) => writeStore(tokenKey, value),
+
+    request,
+
+    resume() {
+      const id = visitorId();
+      const query = id ? `?visitor=${encodeURIComponent(id)}` : "";
+      return request<AgniSession>(`/support/session${query}`).then((session) =>
+        session && session.conversation ? session : null,
+      );
+    },
+
+    start(input) {
+      const body: Record<string, unknown> = {
+        phone_number: input.phone,
+        email: input.email ?? null,
+        avatar: input.avatar ?? null,
+        custom_data: input.customData ?? {},
+        website_id: AGNI_WEBSITE_ID,
+        visitor: input.visitor || null,
+      };
+      // A missing name is not the same as an empty one: Agni then keeps its own
+      // "Visitor" instead of a fabricated identity.
+      if (input.name) body.name = input.name;
+      return request<AgniSession>("/support/session", {
+        method: "POST",
+        body,
+      });
+    },
+
+    messages(limit = 100) {
+      return request<{ data?: AgniMessage[] }>(
+        `/support/messages?limit=${limit}`,
+      ).then((page) => (page && page.data) || []);
+    },
+
+    send(body, attachmentIds) {
+      return request<AgniMessage>("/support/messages", {
+        method: "POST",
+        body: { body, attachment_ids: attachmentIds },
+      });
+    },
+
+    markRead() {
+      request("/support/read", { method: "POST", body: {} }).catch(() => {});
+    },
+
+    upload(file, name) {
+      const form = new FormData();
+      form.append("file", file, name);
+      const headers: Record<string, string> = { Accept: "application/json" };
+      const bearer = token();
+      if (bearer) headers.Authorization = `Bearer ${bearer}`;
+
+      return fetch(`${api}/support/attachments`, {
+        method: "POST",
+        headers,
+        body: form,
+      }).then((response) =>
+        response
+          .json()
+          .catch(() => null)
+          .then((payload) => {
+            if (!response.ok) {
+              const message =
+                (payload && payload.error && payload.error.message) ||
+                "Upload failed.";
+              throw new Error(message);
+            }
+            return (payload && (payload.id as string)) || null;
+          }),
+      );
+    },
+
+    /**
+     * An <img>/<audio> tag cannot carry an Authorization header on a foreign
+     * origin, so the file is fetched with the token and shown as a blob URL.
+     */
+    attachmentURL(attachment) {
+      const cached = blobs.get(attachment.id);
+      if (cached) return Promise.resolve(cached);
+
+      const absolute =
+        attachment.url.charAt(0) === "/"
+          ? apiOrigin() + attachment.url
+          : attachment.url;
+      const headers: Record<string, string> = { Accept: "*/*" };
+      const bearer = token();
+      if (bearer) headers.Authorization = `Bearer ${bearer}`;
+
+      return fetch(absolute, { headers })
+        .then((response) => {
+          if (!response.ok) throw new Error("Attachment unavailable.");
+          return response.blob();
+        })
+        .then((blob) => {
+          const url = URL.createObjectURL(blob);
+          blobs.set(attachment.id, url);
+          return url;
+        });
+    },
+
+    socketURL() {
+      let parsed: URL;
+      try {
+        parsed = new URL(api, window.location.href);
+      } catch {
+        return "";
+      }
+      const proto = parsed.protocol === "https:" ? "wss" : "ws";
+      return `${proto}://${parsed.host}${parsed.pathname.replace(/\/$/, "")}/support/ws`;
+    },
+  };
+}
+
+/** A stable stand-in when the host page has no phone number to give us. */
+export function fallbackPhone(id: string): string {
+  let digits = "9";
+  for (let i = 0; i < 15 && i < id.length; i += 1)
+    digits += parseInt(id.charAt(i), 16) % 10;
+  return digits;
+}
