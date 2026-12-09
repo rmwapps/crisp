@@ -67,6 +67,20 @@ export interface Transaction {
 /** Never ask for more than a handful: the reply shows a short pick list. */
 export const TRANSACTION_LIMIT = 5;
 
+/**
+ * Read a `?limit=` the caller may or may not have sent.
+ *
+ * `Number(null)` is `0`, not `NaN`, which is how an absent parameter once
+ * clamped to 1 and the pick list showed a single row. Missing or unparseable
+ * means the default, not the minimum.
+ */
+export function parseLimit(raw: string | null): number {
+  if (raw === null || raw.trim() === "") return TRANSACTION_LIMIT;
+  const asked = Number(raw);
+  if (!Number.isFinite(asked)) return TRANSACTION_LIMIT;
+  return Math.min(Math.max(Math.trunc(asked), 1), TRANSACTION_LIMIT);
+}
+
 function scalar(value: unknown): string {
   if (typeof value === "string") return value.trim();
   if (typeof value === "number" && Number.isFinite(value)) return String(value);

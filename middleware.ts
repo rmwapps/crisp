@@ -3,6 +3,7 @@ import {
   RESELLER_ENDPOINT,
   RESELLER_TRANSACTIONS_ENDPOINT,
   TRANSACTION_LIMIT,
+  parseLimit,
   pickProfile,
   pickTransactions,
   type ResellerProfile,
@@ -245,10 +246,7 @@ async function transactionsResponse(
   if (!check.ok) return check.response;
   const kode = check.kode;
 
-  const asked = Number(url.searchParams.get("limit"));
-  const limit = Number.isFinite(asked)
-    ? Math.min(Math.max(Math.trunc(asked), 1), TRANSACTION_LIMIT)
-    : TRANSACTION_LIMIT;
+  const limit = parseLimit(url.searchParams.get("limit"));
 
   const key = (process.env.RESELLER_API_KEY || "").trim();
   const target =
