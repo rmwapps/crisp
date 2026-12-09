@@ -10,6 +10,7 @@ import type { Identity } from "./identity";
 import { createNotifier } from "./notifier";
 import { debug } from "../DebugPanel";
 import { BRAND_APK_NAME, type BrandKey } from "../brand";
+import { profileForDesk } from "../reseller";
 
 export interface Chat {
   started: boolean;
@@ -293,7 +294,7 @@ export function useChat(
         resolved = await identity;
       } catch (cause) {
         debug("[agni-identity] failed", cause);
-        resolved = { name: null, source: "none" };
+        resolved = { name: null, source: "none", profile: null };
       }
       if (cancelled) return;
       debug("[agni-identity]", resolved.source, resolved.name || "(none)");
@@ -318,6 +319,9 @@ export function useChat(
               apk: BRAND_APK_NAME[brand],
               brand,
               ...(resolved.name ? { idmember: resolved.name } : {}),
+              // Flattened reseller row: the desk reads `reseller_saldo` etc.
+              // Empty when the token, lookup key or row is missing.
+              ...profileForDesk(resolved.profile),
             },
             visitor,
           });

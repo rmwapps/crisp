@@ -1,5 +1,56 @@
 # TODO
 
+## Reseller profile in `custom_data`
+
+**Status:** implemented — `middleware.ts` (`GET /api/reseller`),
+`src/reseller.ts`, `src/agni/identity.ts`, `src/agni/useChat.ts`.
+
+**Needs one Vercel env var before it does anything:**
+
+| var | scope | value |
+| --- | --- | --- |
+| `RESELLER_API_KEY` | server only | the `x-reseller-api-key` value, e.g. `Revisable0-Pampers6-Gurgle9` (`Bearer ` prefix optional) |
+| `RESELLER_API_ORIGIN` | server only, optional | defaults to `https://help.relasimitra.com` |
+
+Never give it a `VITE_` prefix — Vite inlines those into the public bundle.
+Without the key the endpoint answers `503 reseller_lookup_not_configured`, the
+client logs it and the chat opens exactly as before (name + `idmember` only).
+
+### Why the lookup is not in the browser
+
+The reseller API needs a bearer key. A client-side call would ship the key in
+the JS bundle, and a dumb `/api/reseller?kode=` proxy would let anyone enumerate
+`APPS0119`, `APPS0120`, … and read other resellers' balances. So:
+
+- the browser sends the signed token it already has
+  (`Authorization: <ENC Key=…>`),
+- the middleware decrypts it with the brand's `CRISP_PRIVATE_KEY_BLOB_*`,
+- the code in the token is the only one looked up (`?kode=` is ignored),
+- the row is whitelisted field by field before leaving the server.
+
+### What reaches the desk (flat keys, empty values dropped)
+
+`reseller_kode`, `reseller_nama`, `reseller_pemilik`, `reseller_upline`,
+`reseller_level`, `reseller_area`, `reseller_status` (`aktif`/`nonaktif`),
+`reseller_daftar`, `reseller_aktivitas`, `reseller_poin`, `reseller_saldo`,
+`reseller_komisi` — plus the existing `apk`, `brand`, `idmember`.
+
+Deliberately excluded in `pickProfile()`: `pin` (transaction PIN), `nomor_ktp`,
+`npwp`, `email`, `nomor_hp`, `alamat`, `keterangan`, `kode_referral`. Add a field
+there if the desk genuinely needs it; never forward the raw row.
+
+### Known limits
+
+- `custom_data` is only sent on session **start**. Agni's `/support/session`
+  allows `POST, GET, HEAD, DELETE` (no `PATCH`/`PUT`), so a returning visitor
+  whose conversation already exists keeps the data it was created with. Fresh
+  visitors (or a cleared localStorage) get the full profile.
+- Profile lookups are cached in memory per `brand:kode` for 2 minutes, per edge
+  isolate.
+- `vite dev` has no middleware, so `/api/reseller` falls through to
+  `index.html`; the client treats that as "no profile" and carries on. Use
+  `vercel dev` to exercise the real path.
+
 ## `?message=` / `?text=` composer prefill
 
 **Status:** implemented (option 1, prefill-only) — `src/agni/prefill.ts`. `?text=`

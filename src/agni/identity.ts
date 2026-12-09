@@ -1,5 +1,6 @@
 import { decryptAuthorization, type DecryptedPayload } from "../decrypt";
 import { debug } from "../DebugPanel";
+import { RESELLER_ENDPOINT, type ResellerProfile } from "../reseller";
 
 export interface Identity {
   /**
@@ -11,6 +12,13 @@ export interface Identity {
    */
   name: string | null;
   source: "decrypt" | "none";
+  /**
+   * Reseller row behind `name`, resolved server-side by `/api/reseller`.
+   *
+   * `null` whenever the token, the lookup key or the row is missing — the chat
+   * must still open, so every failure here is soft.
+   */
+  profile: ResellerProfile | null;
 }
 
 function runtimeConfig() {
@@ -22,13 +30,52 @@ function runtimeConfig() {
 }
 
 /**
+ * Ask the middleware for the reseller row behind the token.
+ *
+ * The request carries the same signed token the APK sent: the endpoint uses it
+ * as the authorisation proof and reads the code out of it, so this cannot be
+ * turned into a lookup for someone else's reseller code.
+ */
+async function lookupProfile(
+  auth: string,
+  brand: string,
+): Promise<ResellerProfile | null> {
+  try {
+    const response = await fetch(`${RESELLER_ENDPOINT}?brand=${encodeURIComponent(brand)}`, {
+      headers: { Accept: "application/json", Authorization: auth },
+    });
+    const payload = await response.json().catch(() => null);
+    if (!response.ok) {
+      debug(
+        "[reseller] lookup unavailable:",
+        response.status,
+        (payload && payload.error) || "",
+      );
+      return null;
+    }
+    const profile = (payload && payload.profile) || null;
+    if (!profile) {
+      // Not an error: no key configured yet, or `vite dev` with no middleware.
+      debug("[reseller] lookup returned no profile", response.status);
+      return null;
+    }
+    debug("[reseller] profile:", profile.kode, profile.nama || "");
+    return profile;
+  } catch (cause) {
+    debug("[reseller] lookup failed:", cause);
+    return null;
+  }
+}
+
+/**
  * Resolve the visitor identity from the APK's signed Authorization header.
  *
  * Unchanged from the Crisp build: the Vercel middleware injects the header and
  * the encrypted key blob, `decrypt.ts` verifies + unwraps it, and the member id
- * becomes the visitor's name on the Agni session.
+ * becomes the visitor's name on the Agni session. The member id is a reseller
+ * code, so it doubles as the key for the profile lookup.
  */
-export async function resolveIdentity(): Promise<Identity> {
+export async function resolveIdentity(brand: string): Promise<Identity> {
   const config = runtimeConfig();
   const authFromHeader =
     typeof config.auth === "string" && config.auth.length > 0
@@ -66,7 +113,8 @@ export async function resolveIdentity(): Promise<Identity> {
         privateKeyBlob,
       );
       debug("✓ Decrypt success! idmember:", payload.idmember);
-      return { name: payload.idmember, source: "decrypt" };
+      const profile = await lookupProfile(authValue, brand);
+      return { name: payload.idmember, source: "decrypt", profile };
     } catch (err) {
       debug("✗ Decrypt failed — no name will be sent:", err);
     }
@@ -78,5 +126,5 @@ export async function resolveIdentity(): Promise<Identity> {
     debug("⚠ Both auth and PRIVATE_KEY_BLOB are missing");
   }
 
-  return { name: null, source: "none" };
+  return { name: null, source: "none", profile: null };
 }

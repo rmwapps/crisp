@@ -19,7 +19,7 @@ import {
 export default function App() {
   const [brand] = useState<BrandKey>(() => detectBrand());
   const client = useMemo(() => createClient(brand), [brand]);
-  const identity = useMemo(() => resolveIdentity(), []);
+  const identity = useMemo(() => resolveIdentity(brand), [brand]);
   const title = BRAND_APK_NAME[brand];
 
   useLayoutEffect(() => {
