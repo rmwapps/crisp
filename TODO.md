@@ -86,14 +86,36 @@ Deliberately excluded in `pickProfile()`: `pin` (transaction PIN), `nomor_ktp`,
 `npwp`, `email`, `nomor_hp`, `alamat`, `keterangan`, `kode_referral`. Add a field
 there if the desk genuinely needs it; never forward the raw row.
 
+### Renewals — how existing conversations get the profile
+
+`POST /support/session` is an **upsert** (Agni `customer_chat/mod.rs`), not an
+insert: `custom_data` merges key by key, the active conversation is reused, and
+`name`/`email`/`avatar` are overwritten. So a second POST is the update path —
+there is no `PUT` for customers, and none is needed.
+
+`src/agni/session.ts#planSession()` decides this before the boot touches Agni,
+and each rule comes from the server's own behaviour:
+
+| rule | why |
+| --- | --- |
+| always send a name, falling back to the last one we sent | an absent name is stored as `"Visitor"`; a renewal without one would wipe a real name |
+| reuse the stored phone | `phone` is the dedupe key and keeps its first value |
+| `renew` only when the payload says something new | every POST mints a session, an audit row and a `conversation.created` event even when the conversation already existed |
+| only `next`'s keys are compared | the server merges, so keys we stop sending are not a reason to POST |
+| the renewal is one awaited POST per boot, not per message | `src/agni/prefill.ts`-style burst debouncing is unnecessary here |
+
+The last POSTed payload is kept per brand in `agni_sent_<website>_<brand>`. A
+conversation from before this feature has no such key, so the first boot after
+deploy renews it once — that is how existing chats pick up `reseller_*` without
+losing their transcript. A failed renewal is logged and ignored: the resumed
+session is still admitted.
+
 ### Known limits
 
-- `custom_data` is only sent on session **start**. Agni's `/support/session`
-  allows `POST, GET, HEAD, DELETE` (no `PATCH`/`PUT`), so a returning visitor
-  whose conversation already exists keeps the data it was created with. Fresh
-  visitors (or a cleared localStorage) get the full profile.
+- The renewal runs once per boot, so a reseller whose saldo changes mid-session
+  is not refreshed until the next reload.
 - Profile lookups are cached in memory per `brand:kode` for 2 minutes, per edge
-  isolate.
+  isolate; transactions are never cached.
 - `vite dev` has no middleware, so `/api/reseller` falls through to
   `index.html`; the client treats that as "no profile" and carries on. Use
   `vercel dev` to exercise the real path.

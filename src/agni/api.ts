@@ -26,6 +26,40 @@ export interface AgniSession {
   customer?: { name?: string | null } | null;
 }
 
+/**
+ * What we last asked Agni to store for this brand.
+ *
+ * `POST /support/session` is an upsert: `custom_data` merges key by key and the
+ * active conversation is reused, so a second POST is how new desk data is
+ * applied. Each POST still mints a session and writes an audit row, so it is
+ * only worth sending when something actually changed.
+ */
+export interface SentSnapshot {
+  name: string;
+  phone: string;
+  customData: Record<string, unknown>;
+}
+
+/**
+ * True when `next` says something the desk does not have yet.
+ *
+ * Only `next`'s keys matter: the server merges, so a key we stop sending is
+ * not a reason to POST again. A missing profile must therefore cost nothing.
+ */
+export function needsRenewal(
+  previous: SentSnapshot | null,
+  next: SentSnapshot,
+): boolean {
+  if (!previous) return true;
+  if (previous.name !== next.name) return true;
+  for (const [key, value] of Object.entries(next.customData)) {
+    if (JSON.stringify(previous.customData[key]) !== JSON.stringify(value)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export interface SessionInput {
   /** Omitted when the Authorization header failed to decrypt. */
   name?: string | null;
@@ -48,6 +82,9 @@ export interface AgniClient {
   visitorId(): string;
   token(): string;
   rememberToken(value: string): void;
+  /** Last payload we sent, or null on a first visit. */
+  sent(): SentSnapshot | null;
+  rememberSent(snapshot: SentSnapshot): void;
   request<T>(path: string, init?: RequestInit): Promise<T>;
   resume(): Promise<AgniSession | null>;
   start(input: SessionInput): Promise<AgniSession>;
@@ -99,6 +136,7 @@ export function createClient(brand: string): AgniClient {
   const api = AGNI_API.replace(/\/$/, "");
   const visitorKey = `agni_visitor_${AGNI_WEBSITE_ID}_${brand}`;
   const tokenKey = `agni_token_${AGNI_WEBSITE_ID}_${brand}`;
+  const sentKey = `agni_sent_${AGNI_WEBSITE_ID}_${brand}`;
   const blobs = new Map<string, string>();
 
   const apiOrigin = (): string => {
@@ -157,6 +195,24 @@ export function createClient(brand: string): AgniClient {
     visitorId,
     token,
     rememberToken: (value: string) => writeStore(tokenKey, value),
+
+    sent() {
+      const raw = readStore(sentKey);
+      if (!raw) return null;
+      try {
+        const parsed = JSON.parse(raw) as SentSnapshot;
+        if (!parsed || typeof parsed.name !== "string") return null;
+        return {
+          name: parsed.name,
+          phone: typeof parsed.phone === "string" ? parsed.phone : "",
+          customData: parsed.customData ?? {},
+        };
+      } catch {
+        return null;
+      }
+    },
+
+    rememberSent: (snapshot: SentSnapshot) => writeStore(sentKey, JSON.stringify(snapshot)),
 
     request,
 

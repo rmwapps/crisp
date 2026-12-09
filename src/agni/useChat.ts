@@ -1,16 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  fallbackPhone,
-  visitorTag,
-  type AgniClient,
-  type AgniMessage,
-  type AgniSession,
-} from "./api";
+import type { AgniClient, AgniMessage, AgniSession } from "./api";
 import type { Identity } from "./identity";
 import { createNotifier } from "./notifier";
 import { debug } from "../DebugPanel";
-import { BRAND_APK_NAME, type BrandKey } from "../brand";
-import { profileForDesk } from "../reseller";
+import type { BrandKey } from "../brand";
+import { planSession } from "./session";
 
 export interface Chat {
   started: boolean;
@@ -300,6 +294,19 @@ export function useChat(
       debug("[agni-identity]", resolved.source, resolved.name || "(none)");
 
       const visitor = client.visitorId();
+      const { payload, renew } = planSession({
+        resolved,
+        remembered: client.sent(),
+        visitor,
+        brand,
+      });
+
+      const snapshot = () => ({
+        name: payload.name || "",
+        phone: payload.phone,
+        customData: payload.customData ?? {},
+      });
+
       let session: AgniSession | null = null;
       try {
         session = await client.resume();
@@ -310,21 +317,24 @@ export function useChat(
 
       try {
         if (!session) {
-          session = await client.start({
-            name: resolved.name ?? `Visitor ${visitorTag(visitor)}`,
-            phone: fallbackPhone(visitor),
-            email: null,
-            avatar: null,
-            customData: {
-              apk: BRAND_APK_NAME[brand],
-              brand,
-              ...(resolved.name ? { idmember: resolved.name } : {}),
-              // Flattened reseller row: the desk reads `reseller_saldo` etc.
-              // Empty when the token, lookup key or row is missing.
-              ...profileForDesk(resolved.profile),
-            },
-            visitor,
-          });
+          session = await client.start(payload);
+          client.rememberSent(snapshot());
+        } else if (renew) {
+          /**
+           * `POST /support/session` is an upsert: custom_data merges key by key
+           * and the existing conversation is reused, so this is how a visitor
+           * whose conversation predates the profile gets it — without losing
+           * the transcript or opening a second chat. Sent at most once per
+           * boot, and only when the payload differs from the last one.
+           */
+          debug("[agni-renew] updating stored identity and custom_data");
+          try {
+            session = await client.start(payload);
+            client.rememberSent(snapshot());
+          } catch (cause) {
+            // A failed renewal must not cost the visitor their session.
+            debug("[agni-renew] skipped:", cause);
+          }
         }
         if (cancelled) return;
         admit(session);
