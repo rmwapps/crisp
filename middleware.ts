@@ -1,4 +1,4 @@
-import { decryptAuthorization } from "./src/decrypt";
+import { decryptAuthorization } from "./src/decrypt.js";
 import {
   RESELLER_ENDPOINT,
   RESELLER_TRANSACTIONS_ENDPOINT,
@@ -8,7 +8,7 @@ import {
   pickTransactions,
   type ResellerProfile,
   type ResellerRow,
-} from "./src/reseller";
+} from "./src/reseller.js";
 
 type BrandKey =
   | "rmwapps"
