@@ -43,7 +43,7 @@ export const QUICK_REPLIES = {
   nominalText:
     "Mohon bantu proses isi stok via bank tidak sesuai nominal tiket",
   nominalNotice:
-    "Kirim ulang isi stok dengan nominal yang benar beserta bukti transfernya, lalu lampirkan fotonya di chat ini.",
+    "Tidak perlu transfer ulang — isi stok dengan nominal yang salah tetap kami proses sesuai prosedur. Cukup lampirkan bukti transfernya di chat ini.",
 
   transactionLabel: "Cek transaksi",
   transactionHeading: "Mohon bantu cek transaksi saya",
