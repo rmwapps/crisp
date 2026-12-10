@@ -20,10 +20,48 @@ export interface AgniMessage {
   attachments?: AgniAttachment[] | null;
 }
 
+/** The operator behind a reply: what the header shows instead of a logo. */
+export interface AgniAgent {
+  id?: string | null;
+  name?: string | null;
+  /** A path on the desk's origin, e.g. `/api/v1/support/responder/<id>/avatar`. */
+  avatar_url?: string | null;
+}
+
+/** Only the fields the widget needs; the desk owns the rest of the record. */
+export interface AgniConversation {
+  id?: string | null;
+  /** `"open"` | `"closed"` on the desk; compared as a string on purpose. */
+  status?: string | null;
+  /** True when this website collects a score on close. */
+  csat_enabled?: boolean | null;
+  csat_score?: number | null;
+}
+
 export interface AgniSession {
   token?: string | null;
-  conversation?: unknown;
+  conversation?: AgniConversation | null;
   customer?: { name?: string | null } | null;
+  /** Who answered last; `responder` is the desk-wide stand-in. */
+  agent?: AgniAgent | null;
+  responder?: AgniAgent | null;
+}
+
+/** `GET /support/site` — the public slice of a website's branding. */
+export interface AgniSite {
+  name?: string | null;
+  language?: string | null;
+  responder?: AgniAgent | null;
+  appearance?: {
+    chatbox?: {
+      title?: string | null;
+      subtitle?: string | null;
+      placeholder?: string | null;
+      accent?: string | null;
+      background?: string | null;
+    } | null;
+    launcher?: { icon_url?: string | null } | null;
+  } | null;
 }
 
 /**
@@ -86,11 +124,15 @@ export interface AgniClient {
   sent(): SentSnapshot | null;
   rememberSent(snapshot: SentSnapshot): void;
   request<T>(path: string, init?: RequestInit): Promise<T>;
+  /** Resolve a desk-relative asset path against the API origin. */
+  absoluteURL(path: string): string;
+  site(): Promise<AgniSite | null>;
   resume(): Promise<AgniSession | null>;
   start(input: SessionInput): Promise<AgniSession>;
   messages(limit?: number): Promise<AgniMessage[]>;
   send(body: string, attachmentIds: string[]): Promise<AgniMessage>;
   markRead(): void;
+  rate(conversationId: string, score: number): Promise<void>;
   upload(file: Blob, name: string): Promise<string | null>;
   attachmentURL(attachment: AgniAttachment): Promise<string>;
   socketURL(): string;
@@ -216,6 +258,27 @@ export function createClient(brand: string): AgniClient {
 
     request,
 
+    absoluteURL(path) {
+      const raw = (path || "").trim();
+      if (!raw) return "";
+      if (/^(https?:|data:|blob:)/i.test(raw)) return raw;
+      try {
+        return new URL(raw, api + "/").href;
+      } catch {
+        return raw;
+      }
+    },
+
+    /**
+     * The public branding payload. It carries the desk's last responder, which
+     * is who the header names before this visitor has been answered.
+     */
+    site() {
+      return request<AgniSite>(
+        `/support/site?website_id=${encodeURIComponent(AGNI_WEBSITE_ID)}`,
+      ).catch(() => null);
+    },
+
     resume() {
       const id = visitorId();
       const query = id ? `?visitor=${encodeURIComponent(id)}` : "";
@@ -246,6 +309,13 @@ export function createClient(brand: string): AgniClient {
       return request<{ data?: AgniMessage[] }>(
         `/support/messages?limit=${limit}`,
       ).then((page) => (page && page.data) || []);
+    },
+
+    rate(conversationId, score) {
+      return request<unknown>("/support/csat", {
+        method: "POST",
+        body: { conversation_id: conversationId, score },
+      }).then(() => undefined);
     },
 
     send(body, attachmentIds) {

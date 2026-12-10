@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { AgniClient, AgniMessage, AgniSession } from "./api";
+import type {
+  AgniAgent,
+  AgniClient,
+  AgniConversation,
+  AgniMessage,
+  AgniSession,
+} from "./api";
 import type { Identity } from "./identity";
 import { createNotifier } from "./notifier";
 import { debug } from "../DebugPanel";
@@ -12,9 +18,17 @@ export interface Chat {
   error: string | null;
   uploading: boolean;
   sending: boolean;
+  /** The operator who answered last, for the header's name and face. */
+  agent: AgniAgent | null;
+  /** The desk's view of this chat: `status`, `csat_enabled`, `csat_score`. */
+  conversation: AgniConversation | null;
+  /** The score just submitted, so the prompt can thank instead of ask. */
+  rated: number | null;
+  ratingBusy: boolean;
   send(text: string): Promise<boolean>;
   attach(files: File[], text: string): Promise<boolean>;
   typing(text: string): void;
+  rate(score: number): Promise<boolean>;
   retry(): void;
   dismissError(): void;
 }
@@ -23,6 +37,7 @@ interface Actions {
   send(text: string, attachmentIds?: string[]): Promise<boolean>;
   attach(files: File[], text: string): Promise<boolean>;
   typing(text: string): void;
+  rate(score: number): Promise<boolean>;
 }
 
 const TYPING_IDLE_MS = 700;
@@ -38,7 +53,9 @@ const RECONNECT_MS = 2500;
  *     created with the member id as its name instead of "Visitor";
  *   - storage keys are namespaced per brand;
  *   - the voice-note recorder is gone (the APK strips it, as it did on Crisp);
- *   - server-side branding is not fetched — copy and colour come from `brand.ts`;
+ *   - copy and colour come from `brand.ts`, not the desk's appearance payload,
+ *     but `/support/site` is still read for its `responder` — the person the
+ *     header names before this visitor has been answered;
  *   - rendering is React's, so grouping/timestamps are derived instead of
  *     mutating the DOM.
  */
@@ -53,6 +70,10 @@ export function useChat(
   const [error, setError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [sending, setSending] = useState(false);
+  const [agent, setAgent] = useState<AgniAgent | null>(null);
+  const [conversation, setConversation] = useState<AgniConversation | null>(null);
+  const [rated, setRated] = useState<number | null>(null);
+  const [ratingBusy, setRatingBusy] = useState(false);
 
   const actions = useRef<Actions | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -80,6 +101,19 @@ export function useChat(
     let unread = 0;
     let live = false;
     let lastBody = "";
+    /** Guards for the rating prompt: state is for render, these decide. */
+    let ratingSent = 0;
+    let ratingInFlight = false;
+    /**
+     * The conversation as of this tick. `actions.current` is built once at
+     * mount, so `rate` cannot read React state — it would always see null.
+     */
+    let latest: AgniConversation | null = null;
+
+    function applyConversation(next: AgniConversation | null) {
+      latest = next;
+      setConversation(next);
+    }
 
     function setTitle(extra: number) {
       document.title = extra > 0 ? `(${extra}) ${title}` : title;
@@ -115,6 +149,23 @@ export function useChat(
     function dropMessage(id: string) {
       seen.delete(id);
       setMessages((prev) => prev.filter((message) => message.id !== id));
+    }
+
+    /**
+     * The desk owns whether this chat is closed and whether it wants a score;
+     * the socket says "something changed", and this is what reads the change.
+     */
+    async function refreshConversation() {
+      let session: AgniSession | null = null;
+      try {
+        session = await client.resume();
+      } catch {
+        return;
+      }
+      if (!session || cancelled) return;
+      if (session.conversation) applyConversation(session.conversation);
+      const next = session.agent || session.responder || null;
+      if (next && next.name) setAgent(next);
     }
 
     async function loadMessages(quiet = false) {
@@ -175,6 +226,11 @@ export function useChat(
         if (!payload) return;
         if (payload.kind === "message.deleted" && payload.deleted_message_id) {
           dropMessage(payload.deleted_message_id);
+          return;
+        }
+        // A closed chat is how the rating prompt learns it is time to ask.
+        if (payload.kind === "conversation") {
+          void refreshConversation();
           return;
         }
         if (payload.kind !== "message") return;
@@ -248,6 +304,10 @@ export function useChat(
         const message = await client.send(body, attachmentIds);
         retractTyping();
         mergeMessage(message, true);
+        // Writing reopens a closed chat, so a prompt it was showing is stale.
+        if (latest && latest.status === "closed") {
+          applyConversation({ ...latest, status: "open" });
+        }
         return true;
       } catch (cause) {
         fail(cause);
@@ -275,8 +335,32 @@ export function useChat(
       }
     }
 
+    async function rate(score: number) {
+      const target = latest;
+      const id = target?.id;
+      if (!id || ratingInFlight || ratingSent > 0) return false;
+      ratingInFlight = true;
+      setRatingBusy(true);
+      try {
+        await client.rate(id, score);
+        ratingSent = score;
+        applyConversation({ ...target, csat_score: score });
+        setRated(score);
+        return true;
+      } catch (cause) {
+        fail(cause);
+        return false;
+      } finally {
+        ratingInFlight = false;
+        setRatingBusy(false);
+      }
+    }
+
     function admit(session: AgniSession) {
       if (session.token) client.rememberToken(session.token);
+      if (session.conversation) applyConversation(session.conversation);
+      const operator = session.agent || session.responder || null;
+      if (operator && operator.name) setAgent(operator);
       live = true;
       setStarted(true);
       debug("[agni-session] admitted", !!session.customer);
@@ -351,7 +435,10 @@ export function useChat(
     function onVisible() {
       if (document.visibilityState !== "visible") return;
       clearUnread();
-      if (live) client.markRead();
+      if (!live) return;
+      client.markRead();
+      // Coming back to the tab is when a closed-and-asked-for-score chat is seen.
+      void refreshConversation();
     }
 
     function onGesture() {
@@ -361,6 +448,7 @@ export function useChat(
     actions.current = {
       send,
       attach,
+      rate,
       typing: (text: string) => {
         lastBody = text;
         if (!live) return;
@@ -372,6 +460,16 @@ export function useChat(
     window.addEventListener("focus", onVisible);
     document.addEventListener("pointerdown", onGesture, { once: true });
     document.addEventListener("keydown", onGesture, { once: true });
+
+    /**
+     * The desk's last responder stands in as the face and name until this
+     * visitor is answered — a person rather than an icon.
+     */
+    void client.site().then((site) => {
+      if (cancelled || !site) return;
+      const operator = site.responder || null;
+      if (operator && operator.name) setAgent(operator);
+    });
 
     void boot();
 
@@ -404,6 +502,10 @@ export function useChat(
     [],
   );
   const typing = useCallback((text: string) => actions.current?.typing(text), []);
+  const rate = useCallback(
+    (score: number) => actions.current?.rate(score) ?? Promise.resolve(false),
+    [],
+  );
   const retry = useCallback(() => {
     setMessages([]);
     setStarted(false);
@@ -418,9 +520,14 @@ export function useChat(
     error,
     uploading,
     sending,
+    agent,
+    conversation,
+    rated,
+    ratingBusy,
     send,
     attach,
     typing,
+    rate,
     retry,
     dismissError,
   };

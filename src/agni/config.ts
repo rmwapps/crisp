@@ -22,6 +22,11 @@ export const CHAT_COPY = {
   connect: "Menghubungkan…",
   retry: "Coba lagi",
   failed: "Percakapan gagal dimuat.",
+
+  /** The desk closes a chat, then asks for a score — never before. */
+  ratingQuestion: "Bagaimana percakapan ini?",
+  ratingThanks: "Terima kasih atas penilaiannya!",
+  ratingLabel: "Nilai percakapan ini",
 } as const;
 
 /**

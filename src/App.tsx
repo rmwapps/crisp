@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { ChatHeader } from "./components/ChatHeader";
+import { Rating } from "./components/Rating";
 import { Composer } from "./components/Composer";
 import { Thread } from "./components/Thread";
 import DebugPanel, { debug } from "./DebugPanel";
@@ -61,6 +62,12 @@ export default function App() {
   const sendMessage = chat.send;
   useLinkInterceptor();
 
+  /** The desk's avatar path is origin-relative; the image needs it absolute. */
+  const agentAvatar = useMemo(() => {
+    const path = chat.agent?.avatar_url;
+    return path ? client.absoluteURL(path) || null : null;
+  }, [chat.agent?.avatar_url, client]);
+
   /**
    * The documented push surface, kept for host code that used to talk to the
    * hosted widget. Identity is not settable from here: on this build it comes
@@ -88,7 +95,12 @@ export default function App() {
 
   return (
     <div className="chat-app">
-      <ChatHeader title={title} subtitle={CHAT_COPY.subtitle} />
+      <ChatHeader
+        title={title}
+        subtitle={CHAT_COPY.subtitle}
+        agent={chat.agent}
+        agentAvatar={agentAvatar}
+      />
 
       <Thread
         client={client}
@@ -96,6 +108,13 @@ export default function App() {
         greeting={CHAT_COPY.greeting}
         intro={CHAT_COPY.intro}
         retryLabel={CHAT_COPY.retry}
+      />
+
+      <Rating
+        conversation={chat.conversation}
+        rated={chat.rated}
+        busy={chat.ratingBusy}
+        onRate={(score) => void chat.rate(score)}
       />
 
       {chat.error && (
