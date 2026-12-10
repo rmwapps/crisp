@@ -15,7 +15,7 @@ export const AGNI_WEBSITE_ID =
 
 /** Indonesian copy, shared by every brand. */
 export const CHAT_COPY = {
-  subtitle: "Kami biasanya membalas dalam beberapa menit",
+  subtitle: "Kami akan segera membantu...",
   placeholder: "Tulis pertanyaan kakak di sini…",
   greeting: "Halo 👋",
   intro: "Ada yang bisa kami bantu?",
