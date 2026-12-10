@@ -8,14 +8,18 @@
  * 500 MIDDLEWARE_INVOCATION_FAILED — which is what production did from fcbac21
  * until this rewrite.
  *
- * The code below is copied from:
+ * Between the generated:start and generated:end markers this file carries a
+ * copy of:
  *   - src/sha3-hmac.ts   (hmacSha3_512)
  *   - src/decrypt.ts     (decryptAuthorization, PKCS#1 → PKCS#8, byte helpers)
  *   - src/reseller.ts    (endpoints, row whitelists, limit clamp)
  *
- * Those three stay the source of truth for the browser bundle. When you change
- * one, mirror it here. `js-sha3` is the only import allowed: it comes from
- * node_modules and is traced normally.
+ * Those three stay the source of truth for the browser bundle, and that block
+ * is rewritten from them by `bun run build:middleware` — which `bun run build`
+ * runs — so it cannot go stale. Edit the src files, never the copy.
+ *
+ * `js-sha3` is the only import allowed: it comes from node_modules and is
+ * traced normally.
  */
 
 // js-sha3 is CommonJS (`module.exports = methods`), so Node's ESM loader sees
@@ -24,6 +28,8 @@ import jsSha3 from "js-sha3";
 
 const sha3_512 = (jsSha3 as unknown as typeof import("js-sha3")).sha3_512;
 
+// >>> generated:start — rewritten from src/sha3-hmac.ts, src/decrypt.ts and
+// src/reseller.ts by `bun run build:middleware`. Do not edit this block.
 // ═══════════════════════════════════════════════════════════
 //  Copied from src/sha3-hmac.ts
 // ═══════════════════════════════════════════════════════════
@@ -536,6 +542,7 @@ export function profileForDesk(
 
   return out;
 }
+// <<< generated:end
 
 // ═══════════════════════════════════════════════════════════
 //  Middleware
