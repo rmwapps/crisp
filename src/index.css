@@ -506,6 +506,8 @@ body {
     overflow-x: auto;
     padding-bottom: 2px;
     scrollbar-width: none;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
 }
 
 .quick-chips::-webkit-scrollbar {
@@ -514,6 +516,7 @@ body {
 
 .quick-chip {
     flex: none;
+    scroll-snap-align: start;
     padding: 6px 11px;
     border: 1px solid var(--line);
     border-radius: 999px;

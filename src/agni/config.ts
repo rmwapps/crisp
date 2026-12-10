@@ -39,6 +39,12 @@ export const QUICK_REPLIES = {
   stockNotice:
     "Isi stok biasanya masuk dalam 5–10 menit. Cek dulu sebentar, pesannya sudah disiapkan di kolom bawah — kirim kalau ternyata masih belum masuk.",
 
+  nominalLabel: "Salah nominal isi stok.",
+  nominalText:
+    "Mohon bantu proses isi stok via bank tidak sesuai nominal tiket",
+  nominalNotice:
+    "Kirim ulang isi stok dengan nominal yang benar beserta bukti transfernya, lalu lampirkan fotonya di chat ini.",
+
   transactionLabel: "Cek transaksi",
   transactionHeading: "Mohon bantu cek transaksi saya",
   transactionEmpty: "Belum ada transaksi yang bisa dipilih.",

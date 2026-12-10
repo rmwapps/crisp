@@ -143,6 +143,17 @@ export function QuickReplies({
           <button
             type="button"
             className="quick-chip"
+            disabled={disabled}
+            onClick={() => {
+              onInsert(QUICK_REPLIES.nominalText);
+              setNotice(QUICK_REPLIES.nominalNotice);
+            }}
+          >
+            {QUICK_REPLIES.nominalLabel}
+          </button>
+          <button
+            type="button"
+            className="quick-chip"
             disabled={disabled || picker === "loading"}
             onClick={() => void openPicker()}
           >
