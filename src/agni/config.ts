@@ -45,6 +45,9 @@ export const QUICK_REPLIES = {
   nominalNotice:
     "Tidak perlu transfer ulang — isi stok dengan nominal yang salah tetap kami proses sesuai prosedur. Cukup lampirkan bukti transfernya di chat ini.",
 
+  followUpLabel: "Follow up",
+  followUpText: "Bagaimana kelanjutan komplain saya kak?",
+
   transactionLabel: "Cek transaksi",
   transactionHeading: "Mohon bantu cek transaksi saya",
   transactionEmpty: "Belum ada transaksi yang bisa dipilih.",

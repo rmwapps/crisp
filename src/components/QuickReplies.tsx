@@ -167,6 +167,14 @@ export function QuickReplies({
           >
             {QUICK_REPLIES.nominalLabel}
           </button>
+          <button
+            type="button"
+            className="quick-chip"
+            disabled={disabled}
+            onClick={() => onInsert(QUICK_REPLIES.followUpText)}
+          >
+            {QUICK_REPLIES.followUpLabel}
+          </button>
         </div>
       )}
     </div>
