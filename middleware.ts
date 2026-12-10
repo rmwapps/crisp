@@ -1,14 +1,545 @@
-import { decryptAuthorization } from "./src/decrypt.js";
-import {
-  RESELLER_ENDPOINT,
-  RESELLER_TRANSACTIONS_ENDPOINT,
-  TRANSACTION_LIMIT,
-  parseLimit,
-  pickProfile,
-  pickTransactions,
-  type ResellerProfile,
-  type ResellerRow,
-} from "./src/reseller.js";
+/**
+ * Vercel routing middleware — deliberately ONE self-contained file.
+ *
+ * Do not add relative imports here. The Vercel nodejs runtime compiles this
+ * file to /var/task/middleware.js without emitting its local dependencies, so
+ * any `import … from "./src/x"` fails at module load with
+ * ERR_MODULE_NOT_FOUND and every request on the site becomes
+ * 500 MIDDLEWARE_INVOCATION_FAILED — which is what production did from fcbac21
+ * until this rewrite.
+ *
+ * The code below is copied from:
+ *   - src/sha3-hmac.ts   (hmacSha3_512)
+ *   - src/decrypt.ts     (decryptAuthorization, PKCS#1 → PKCS#8, byte helpers)
+ *   - src/reseller.ts    (endpoints, row whitelists, limit clamp)
+ *
+ * Those three stay the source of truth for the browser bundle. When you change
+ * one, mirror it here. `js-sha3` is the only import allowed: it comes from
+ * node_modules and is traced normally.
+ */
+
+// js-sha3 is CommonJS (`module.exports = methods`), so Node's ESM loader sees
+// no named exports — the default import is the module object itself.
+import jsSha3 from "js-sha3";
+
+const sha3_512 = (jsSha3 as unknown as typeof import("js-sha3")).sha3_512;
+
+// ═══════════════════════════════════════════════════════════
+//  Copied from src/sha3-hmac.ts
+// ═══════════════════════════════════════════════════════════
+
+/**
+ * HMAC-SHA3-512 implementation using the `js-sha3` library.
+ *
+ * The Web Crypto API does not support SHA3-512 for HMAC in all browsers,
+ * so we implement it manually here.
+ *
+ * HMAC construction (RFC 2104):
+ *   HMAC(K, m) = H((K' ⊕ opad) || H((K' ⊕ ipad) || m))
+ *
+ * For SHA3-512:
+ *   B (block size) = 72 bytes (the rate r of SHA3-512)
+ *   L (output size) = 64 bytes
+ */
+
+
+
+/** Block size for SHA3-512 (rate r = 576 bits = 72 bytes) */
+const B = 72;
+
+/**
+ * Compute HMAC-SHA3-512.
+ *
+ * @param key   HMAC key (raw bytes)
+ * @param data  Message to authenticate (raw bytes)
+ * @returns     64-byte HMAC digest
+ */
+export function hmacSha3_512(key: Uint8Array, data: Uint8Array): Uint8Array {
+  // 1. If key is longer than B, hash it
+  let k: Uint8Array;
+  if (key.length > B) {
+    const hashBuf = sha3_512.create().update(key).arrayBuffer();
+    k = new Uint8Array(hashBuf);
+  } else {
+    k = new Uint8Array(key);
+  }
+
+  // 2. Pad key to B bytes
+  const paddedKey = new Uint8Array(B);
+  paddedKey.set(k);
+
+  // 3. Compute inner hash: H((K ⊕ ipad) || message)
+  const ipad = new Uint8Array(B);
+  const opad = new Uint8Array(B);
+  for (let i = 0; i < B; i++) {
+    ipad[i] = paddedKey[i]! ^ 0x36;
+    opad[i] = paddedKey[i]! ^ 0x5c;
+  }
+
+  const innerHash = sha3_512.create().update(ipad).update(data).arrayBuffer();
+
+  // 4. Compute outer hash: H((K ⊕ opad) || inner_hash)
+  const result = sha3_512
+    .create()
+    .update(opad)
+    .update(new Uint8Array(innerHash))
+    .arrayBuffer();
+
+  return new Uint8Array(result);
+}
+
+// ═══════════════════════════════════════════════════════════
+//  Copied from src/decrypt.ts
+// ═══════════════════════════════════════════════════════════
+
+/**
+ *
+ * Implements the EXACT algorithm from the original PHP source:
+ *   - SHA-512(authKey) → hex string → base64_decode → HMAC key
+ *   - HMAC-SHA3-512 for verification
+ *   - AES-256-CBC decrypt → RSA-OAEP decrypt
+ *
+ * NOTE: SHA3-512 HMAC requires a browser that supports Web Crypto
+ *       `hash: "SHA3-512"`. If unavailable, falls back to a pure-JS
+ *       implementation loaded on demand.
+ */
+
+export interface DecryptedPayload {
+  idmember: string;
+  token: string;
+  date: string;
+}
+
+// ═══════════════════════════════════════════════════════════
+//  Byte helpers
+// ═══════════════════════════════════════════════════════════
+
+/** @internal */
+export function newU8(n: number): Uint8Array<ArrayBuffer> {
+  return new Uint8Array(new ArrayBuffer(n)) as Uint8Array<ArrayBuffer>;
+}
+
+/** @internal */
+export function fromBase64(s: string): Uint8Array<ArrayBuffer> {
+  const bin = atob(s);
+  const out = newU8(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+/** @internal */
+export function hexEncode(buf: ArrayBuffer): string {
+  const v = new Uint8Array(buf);
+  let s = "";
+  for (let i = 0; i < v.length; i++) s += v[i]!.toString(16).padStart(2, "0");
+  return s;
+}
+
+/** @internal */
+export function hexDecode(hex: string): Uint8Array<ArrayBuffer> {
+  const out = newU8(hex.length / 2);
+  for (let i = 0; i < hex.length; i += 2)
+    out[i / 2] = parseInt(hex.substring(i, i + 2), 16);
+  return out;
+}
+
+/** @internal */
+export function copyRange(
+  src: Uint8Array,
+  start: number,
+  end?: number,
+): Uint8Array<ArrayBuffer> {
+  const e = end ?? src.length;
+  const out = newU8(e - start);
+  for (let i = start; i < e; i++) out[i - start] = src[i]!;
+  return out;
+}
+
+// ── PEM → DER ──
+
+/** @internal */
+export function pemToDer(pem: string): Uint8Array<ArrayBuffer> {
+  return fromBase64(
+    pem
+      .replace(/-----BEGIN [\w\s]+ KEY-----/g, "")
+      .replace(/-----END [\w\s]+ KEY-----/g, "")
+      .replace(/\s/g, ""),
+  );
+}
+
+// ── DER building (PKCS#1 → PKCS#8) ──
+
+function derTag(tag: number, content: Uint8Array): Uint8Array<ArrayBuffer> {
+  const len = content.length;
+  const hdr: number[] =
+    len < 0x80
+      ? [tag, len]
+      : (() => {
+          const b: number[] = [];
+          let n = len;
+          while (n > 0) {
+            b.unshift(n & 0xff);
+            n >>>= 8;
+          }
+          return [tag, 0x80 | b.length, ...b];
+        })();
+  const out = newU8(hdr.length + len);
+  for (let i = 0; i < hdr.length; i++) out[i] = hdr[i]!;
+  out.set(content, hdr.length);
+  return out;
+}
+
+function derSeq(c: Uint8Array) {
+  return derTag(0x30, c);
+}
+function derOct(c: Uint8Array) {
+  return derTag(0x04, c);
+}
+
+function derInt(v: number): Uint8Array<ArrayBuffer> {
+  const b: number[] = [];
+  let n = Math.abs(v);
+  while (n > 0) {
+    b.unshift(n & 0xff);
+    n >>>= 8;
+  }
+  if (b.length === 0) b.push(0);
+  if (b[0]! & 0x80) b.unshift(0);
+  const d = newU8(b.length);
+  for (let i = 0; i < b.length; i++) d[i] = b[i]!;
+  return derTag(0x02, d);
+}
+
+function cat(...as: Uint8Array[]): Uint8Array<ArrayBuffer> {
+  const out = newU8(as.reduce((s, a) => s + a.length, 0));
+  let off = 0;
+  for (const a of as) {
+    out.set(a, off);
+    off += a.length;
+  }
+  return out;
+}
+
+/** @internal */
+export function pkcs1ToPkcs8(k: Uint8Array): Uint8Array<ArrayBuffer> {
+  const oid = new Uint8Array([
+    0x30, 0x0d, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01,
+    0x01, 0x05, 0x00,
+  ]);
+  return derSeq(
+    cat(derInt(0), derSeq(oid as Uint8Array<ArrayBuffer>), derOct(k)),
+  );
+}
+
+// ── Constant-time compare ──
+
+function timingSafe(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a[i]! ^ b[i]!;
+  return d === 0;
+}
+
+// ═══════════════════════════════════════════════════════════
+//  SHA3-512 HMAC — pure JS fallback using js-sha3
+// ═══════════════════════════════════════════════════════════
+
+// ═══════════════════════════════════════════════════════════
+//  Main decrypt (PHP-compatible algorithm)
+// ═══════════════════════════════════════════════════════════
+
+/**
+ * Uses the ORIGINAL PHP algorithm:
+ *   - HMAC key = base64_decode(hex(SHA-512(base64_decode(authKey))))
+ *   - HMAC algorithm: SHA3-512
+ *   - AES-256-CBC decrypt → RSA-OAEP decrypt
+ *
+ * @param authHeader       `ENC Key="<base64>", Signature="<base64>"`
+ * @param privateKeyBlob   Base64 blob from the admin panel
+ */
+export async function decryptAuthorization(
+  authHeader: string,
+  privateKeyBlob: string,
+): Promise<DecryptedPayload> {
+  const subtle = crypto.subtle as any;
+
+  // ── 1. Parse header ──
+  const m = authHeader.match(/ENC Key="([^"]+)", Signature="([^"]+)"/);
+  if (!m) throw new Error("Invalid auth header");
+
+  const authKey = fromBase64(m[1]!); // 32 bytes
+  const signature = fromBase64(m[2]!);
+  const mix = fromBase64(privateKeyBlob); // private key blob
+  if (mix.length < 80) throw new Error("Blob too short");
+
+  const iv = copyRange(mix, 0, 16);
+  const storedHmac = copyRange(mix, 16, 80);
+  const encPem = copyRange(mix, 80);
+
+  // ── 2. HMAC key derivation (PHP-compatible) ──
+  //   SHA-512(authKey) → hex string → base64_decode → HMAC key
+  const sha512Buf = await subtle.digest("SHA-512", authKey);
+  const sha512Hex = hexEncode(sha512Buf); // 128 hex chars
+  const hmacKey = fromBase64(sha512Hex); // base64_decode the hex! (≈96 bytes)
+
+  // ── 3. Verify HMAC-SHA3-512 (pure JS) ──
+  const computedHmac = hmacSha3_512(hmacKey, encPem);
+  if (!timingSafe(storedHmac, computedHmac)) {
+    throw new Error("HMAC mismatch");
+  }
+
+  // ── 4. AES-256-CBC → PEM private key ──
+  const ak = await subtle.importKey("raw", authKey, "AES-CBC", false, [
+    "decrypt",
+  ]);
+  const pemBuf = await subtle.decrypt({ name: "AES-CBC", iv }, ak, encPem);
+  const pemString = new TextDecoder().decode(pemBuf);
+
+  // ── 5. Import RSA key (PKCS#8 first, fallback PKCS#1) ──
+  const rsaParams = { name: "RSA-OAEP", hash: "SHA-1" };
+  let rk: any;
+  try {
+    rk = await subtle.importKey(
+      "pkcs8",
+      pemToDer(pemString),
+      rsaParams,
+      false,
+      ["decrypt"],
+    );
+  } catch {
+    rk = await subtle.importKey(
+      "pkcs8",
+      pkcs1ToPkcs8(pemToDer(pemString)),
+      rsaParams,
+      false,
+      ["decrypt"],
+    );
+  }
+
+  // ── 6. RSA-OAEP → JSON ──
+  const raw = await subtle.decrypt({ name: "RSA-OAEP" }, rk, signature);
+  return JSON.parse(new TextDecoder().decode(raw)) as DecryptedPayload;
+}
+
+// ═══════════════════════════════════════════════════════════
+//  Copied from src/reseller.ts
+// ═══════════════════════════════════════════════════════════
+
+/**
+ * Reseller lookup — shared shape.
+ *
+ * The APK's signed Authorization token unwraps to a reseller code (`APPS0119`),
+ * which is all the desk currently knows about the visitor. The reseller API
+ * behind that code needs a bearer key, so the lookup cannot happen in the
+ * browser: `middleware.ts` serves `GET /api/reseller`, verifies the token,
+ * fetches the row and returns only this whitelisted half.
+ *
+ * Whitelist, not blacklist. Left out on purpose:
+ *   - `pin`             transaction PIN, nobody at the desk may see it
+ *   - `nomor_ktp`, `npwp`   identity documents
+ *   - `email`, `nomor_hp`, `alamat`   personal contact data, not support context
+ *   - `keterangan`, `kode_referral`   empty/noise in practice
+ * Add a field here if the desk actually needs it — never forward the raw row.
+ */
+
+/** Raw row as the reseller API returns it (only the fields we read). */
+export interface ResellerRow {
+  aktif?: number | boolean | null;
+  kode?: string | null;
+  nama?: string | null;
+  nama_pemilik?: string | null;
+  kode_upline?: string | null;
+  kode_level?: string | null;
+  kode_area?: string | null;
+  poin?: number | null;
+  saldo?: number | null;
+  komisi?: number | null;
+  tgl_daftar?: string | null;
+  tgl_aktivitas?: string | null;
+}
+
+export interface ResellerProfile {
+  kode: string;
+  nama: string | null;
+  pemilik: string | null;
+  upline: string | null;
+  level: string | null;
+  area: string | null;
+  aktif: boolean;
+  daftar: string | null;
+  aktivitas: string | null;
+  poin: number | null;
+  saldo: number | null;
+  komisi: number | null;
+}
+
+export const RESELLER_ENDPOINT = "/api/reseller";
+export const RESELLER_TRANSACTIONS_ENDPOINT = "/api/reseller/transactions";
+
+/** Upstream sends `transaksi: [...]` with these four fields. */
+export interface TransactionRow {
+  kode?: number | string | null;
+  kode_produk?: string | null;
+  tgl_entri?: string | null;
+  tujuan?: string | null;
+}
+
+export interface Transaction {
+  kode: string;
+  produk: string;
+  waktu: string;
+  tujuan: string;
+}
+
+/** Never ask for more than a handful: the reply shows a short pick list. */
+export const TRANSACTION_LIMIT = 5;
+
+/**
+ * Read a `?limit=` the caller may or may not have sent.
+ *
+ * `Number(null)` is `0`, not `NaN`, which is how an absent parameter once
+ * clamped to 1 and the pick list showed a single row. Missing or unparseable
+ * means the default, not the minimum.
+ */
+export function parseLimit(raw: string | null): number {
+  if (raw === null || raw.trim() === "") return TRANSACTION_LIMIT;
+  const asked = Number(raw);
+  if (!Number.isFinite(asked)) return TRANSACTION_LIMIT;
+  return Math.min(Math.max(Math.trunc(asked), 1), TRANSACTION_LIMIT);
+}
+
+function scalar(value: unknown): string {
+  if (typeof value === "string") return value.trim();
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  return "";
+}
+
+export function pickTransaction(row: TransactionRow): Transaction | null {
+  const kode = scalar(row.kode);
+  if (!kode) return null;
+  return {
+    kode,
+    produk: scalar(row.kode_produk),
+    waktu: scalar(row.tgl_entri),
+    tujuan: scalar(row.tujuan),
+  };
+}
+
+export function pickTransactions(rows: unknown): Transaction[] {
+  if (!Array.isArray(rows)) return [];
+  const out: Transaction[] = [];
+  for (const row of rows) {
+    if (!row || typeof row !== "object") continue;
+    const picked = pickTransaction(row as TransactionRow);
+    if (picked) out.push(picked);
+    if (out.length >= TRANSACTION_LIMIT) break;
+  }
+  return out;
+}
+
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "Mei",
+  "Jun",
+  "Jul",
+  "Agu",
+  "Sep",
+  "Okt",
+  "Nov",
+  "Des",
+];
+
+/**
+ * `2026-12-08 14:42:33` → `08 Des 2026, 14.42`.
+ *
+ * Parsed by hand rather than through `Date`: the upstream stamps are local
+ * wall-clock time with no zone, and `new Date()` would shift them.
+ */
+export function formatTransactionTime(raw: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(raw);
+  if (!match) return raw;
+  const [, year, month, day, hour, minute] = match;
+  const label = MONTHS[Number(month) - 1] ?? month;
+  return `${day} ${label} ${year}, ${hour}.${minute}`;
+}
+
+/** The message a visitor sends after picking a transaction. */
+export function transactionMessage(
+  transaction: Transaction,
+  heading: string,
+): string {
+  const lines = [heading, `Kode: ${transaction.kode}`];
+  if (transaction.produk) lines.push(`Produk: ${transaction.produk}`);
+  if (transaction.tujuan) lines.push(`Nomor: ${transaction.tujuan}`);
+  if (transaction.waktu) {
+    lines.push(`Tanggal: ${formatTransactionTime(transaction.waktu)}`);
+  }
+  return lines.join("\n");
+}
+
+/** Trim, drop empties, so the desk never shows blank custom-data rows. */
+function text(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function money(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+export function pickProfile(row: ResellerRow): ResellerProfile {
+  return {
+    kode: text(row.kode) ?? "",
+    nama: text(row.nama),
+    pemilik: text(row.nama_pemilik),
+    upline: text(row.kode_upline),
+    level: text(row.kode_level),
+    area: text(row.kode_area),
+    aktif: row.aktif === 1 || row.aktif === true,
+    daftar: text(row.tgl_daftar),
+    aktivitas: text(row.tgl_aktivitas),
+    poin: money(row.poin),
+    saldo: money(row.saldo),
+    komisi: money(row.komisi),
+  };
+}
+
+/**
+ * Agni's `custom_data` is a flat map shown row by row in the desk, so the
+ * profile is flattened with a `reseller_` prefix rather than nested.
+ */
+export function profileForDesk(
+  profile: ResellerProfile | null,
+): Record<string, string | number> {
+  if (!profile) return {};
+  const out: Record<string, string | number> = {};
+  const put = (key: string, value: string | number | null) => {
+    if (value !== null && value !== "") out[key] = value;
+  };
+
+  put("reseller_kode", profile.kode || null);
+  put("reseller_nama", profile.nama);
+  put("reseller_pemilik", profile.pemilik);
+  put("reseller_upline", profile.upline);
+  put("reseller_level", profile.level);
+  put("reseller_area", profile.area);
+  out.reseller_status = profile.aktif ? "aktif" : "nonaktif";
+  put("reseller_daftar", profile.daftar);
+  put("reseller_aktivitas", profile.aktivitas);
+  put("reseller_poin", profile.poin);
+  put("reseller_saldo", profile.saldo);
+  put("reseller_komisi", profile.komisi);
+
+  return out;
+}
+
+// ═══════════════════════════════════════════════════════════
+//  Middleware
+// ═══════════════════════════════════════════════════════════
 
 type BrandKey =
   | "rmwapps"
