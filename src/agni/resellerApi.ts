@@ -1,13 +1,8 @@
-import {
-  RESELLER_ENDPOINT,
-  RESELLER_TRANSACTIONS_ENDPOINT,
-  type ResellerProfile,
-  type Transaction,
-} from "../reseller";
+import { RESELLER_ENDPOINT, type ResellerProfile } from "../reseller";
 import { debug } from "../DebugPanel";
 
 /**
- * Calls into the two server-side reseller endpoints.
+ * Calls into the server-side reseller endpoint.
  *
  * The bearer key never comes near this file — `middleware.ts` holds it and uses
  * the signed token below as the authorisation proof. The token is the same one
@@ -63,18 +58,3 @@ export async function fetchProfile(
   }
 }
 
-/**
- * The visitor's last few transactions. Unlike the profile this one *does*
- * throw, because the quick reply has to tell the visitor it could not load.
- */
-export async function fetchTransactions(brand: string): Promise<Transaction[]> {
-  const response = await request(RESELLER_TRANSACTIONS_ENDPOINT, brand);
-  const payload = await response.json().catch(() => null);
-  if (!response.ok) {
-    debug("[reseller] transactions unavailable:", response.status, errorCode(payload));
-    throw new Error(errorCode(payload) || "transactions_unavailable");
-  }
-  const rows = (payload && payload.transactions) || [];
-  debug("[reseller] transactions:", rows.length);
-  return rows as Transaction[];
-}

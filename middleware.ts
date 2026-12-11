@@ -380,111 +380,6 @@ export interface ResellerProfile {
 }
 
 export const RESELLER_ENDPOINT = "/api/reseller";
-export const RESELLER_TRANSACTIONS_ENDPOINT = "/api/reseller/transactions";
-
-/** Upstream sends `transaksi: [...]` with these four fields. */
-export interface TransactionRow {
-  kode?: number | string | null;
-  kode_produk?: string | null;
-  tgl_entri?: string | null;
-  tujuan?: string | null;
-}
-
-export interface Transaction {
-  kode: string;
-  produk: string;
-  waktu: string;
-  tujuan: string;
-}
-
-/** Never ask for more than a handful: the reply shows a short pick list. */
-export const TRANSACTION_LIMIT = 5;
-
-/**
- * Read a `?limit=` the caller may or may not have sent.
- *
- * `Number(null)` is `0`, not `NaN`, which is how an absent parameter once
- * clamped to 1 and the pick list showed a single row. Missing or unparseable
- * means the default, not the minimum.
- */
-export function parseLimit(raw: string | null): number {
-  if (raw === null || raw.trim() === "") return TRANSACTION_LIMIT;
-  const asked = Number(raw);
-  if (!Number.isFinite(asked)) return TRANSACTION_LIMIT;
-  return Math.min(Math.max(Math.trunc(asked), 1), TRANSACTION_LIMIT);
-}
-
-function scalar(value: unknown): string {
-  if (typeof value === "string") return value.trim();
-  if (typeof value === "number" && Number.isFinite(value)) return String(value);
-  return "";
-}
-
-export function pickTransaction(row: TransactionRow): Transaction | null {
-  const kode = scalar(row.kode);
-  if (!kode) return null;
-  return {
-    kode,
-    produk: scalar(row.kode_produk),
-    waktu: scalar(row.tgl_entri),
-    tujuan: scalar(row.tujuan),
-  };
-}
-
-export function pickTransactions(rows: unknown): Transaction[] {
-  if (!Array.isArray(rows)) return [];
-  const out: Transaction[] = [];
-  for (const row of rows) {
-    if (!row || typeof row !== "object") continue;
-    const picked = pickTransaction(row as TransactionRow);
-    if (picked) out.push(picked);
-    if (out.length >= TRANSACTION_LIMIT) break;
-  }
-  return out;
-}
-
-const MONTHS = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "Mei",
-  "Jun",
-  "Jul",
-  "Agu",
-  "Sep",
-  "Okt",
-  "Nov",
-  "Des",
-];
-
-/**
- * `2026-12-08 14:42:33` → `08 Des 2026, 14.42`.
- *
- * Parsed by hand rather than through `Date`: the upstream stamps are local
- * wall-clock time with no zone, and `new Date()` would shift them.
- */
-export function formatTransactionTime(raw: string): string {
-  const match = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(raw);
-  if (!match) return raw;
-  const [, year, month, day, hour, minute] = match;
-  const label = MONTHS[Number(month) - 1] ?? month;
-  return `${day} ${label} ${year}, ${hour}.${minute}`;
-}
-
-/** The message a visitor sends after picking a transaction. */
-export function transactionMessage(
-  transaction: Transaction,
-  heading: string,
-): string {
-  const lines = [heading, `Kode: ${transaction.kode}`];
-  if (transaction.produk) lines.push(`Produk: ${transaction.produk}`);
-  if (transaction.tujuan) lines.push(`Nomor: ${transaction.tujuan}`);
-  if (transaction.waktu) {
-    lines.push(`Tanggal: ${formatTransactionTime(transaction.waktu)}`);
-  }
-  return lines.join("\n");
-}
 
 /** Trim, drop empties, so the desk never shows blank custom-data rows. */
 function text(value: unknown): string | null {
@@ -770,52 +665,6 @@ async function resellerResponse(
   return json({ profile, code: kode });
 }
 
-/**
- * GET /api/reseller/transactions — the visitor's last few transactions, for
- * the "cek transaksi" quick reply. Same token guard as the profile: the bearer
- * key stays here and the code comes from the token, never from the query.
- */
-async function transactionsResponse(
-  request: Request,
-  url: URL,
-  brand: BrandKey,
-): Promise<Response> {
-  const check = await verifiedCode(request, url, brand);
-  if (!check.ok) return check.response;
-  const kode = check.kode;
-
-  const limit = parseLimit(url.searchParams.get("limit"));
-
-  const key = (process.env.RESELLER_API_KEY || "").trim();
-  const target =
-    `${RESELLER_ORIGIN}${RESELLER_PATH}/${encodeURIComponent(kode)}` +
-    `/transaksi?limit=${limit}`;
-
-  let payload: { transaksi?: unknown } | null = null;
-  try {
-    const response = await fetch(target, {
-      headers: {
-        Accept: "application/json",
-        "x-reseller-api-key": asBearer(key),
-      },
-    });
-    if (!response.ok) {
-      return json({ error: "transactions_unavailable", code: kode }, 502);
-    }
-    payload = (await response.json().catch(() => null)) as {
-      transaksi?: unknown;
-    } | null;
-  } catch {
-    return json({ error: "transactions_unavailable", code: kode }, 502);
-  }
-
-  // Live data, so no cache; only the row shape is whitelisted, never the payload.
-  return json({
-    code: kode,
-    transactions: pickTransactions(payload && payload.transaksi),
-  });
-}
-
 export default async function middleware(
   request: Request,
 ): Promise<Response | undefined> {
@@ -825,10 +674,6 @@ export default async function middleware(
   // Checked before the internal-bypass header: the bypass only exists so this
   // middleware's own `/index.html` fetch is not rewritten twice, and it must
   // never be a way past the token check on the profile endpoint.
-  if (url.pathname === RESELLER_TRANSACTIONS_ENDPOINT) {
-    return transactionsResponse(request, url, brand);
-  }
-
   if (url.pathname === RESELLER_ENDPOINT) {
     return resellerResponse(request, url, brand);
   }

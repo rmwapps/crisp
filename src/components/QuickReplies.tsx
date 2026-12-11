@@ -1,29 +1,23 @@
 import { useEffect, useState } from "react";
 import { QUICK_REPLIES } from "../agni/config";
-import {
-  formatTransactionTime,
-  transactionMessage,
-  type Transaction,
-} from "../reseller";
 
 export interface QuickReplyConfig {
-  /** Reseller code for the "transaksi dibatasi" reply; `null` when unknown. */
+  /** Reseller code for the replies that name it; `null` when decryption failed. */
   code: string | null;
-  loadTransactions(): Promise<Transaction[]>;
 }
 
 /** Long enough to read twice, short enough not to sit there all session. */
 const NOTICE_MS = 12_000;
-
-type Picker = "closed" | "loading" | "open" | "error";
 
 /**
  * Canned replies above the composer.
  *
  * Every chip fills the draft instead of sending: the visitor keeps the last
  * word, and the stock notice has a chance to be read before a ticket lands in
- * the desk. Nothing here blocks the composer — the notice is an inline strip,
- * the transaction picker a row of buttons, both dismissible.
+ * the desk. Nothing here blocks the composer — the notice is an inline strip.
+ *
+ * No transaction lookup: the desk finds the transaction from the reseller code,
+ * so the chip only asks for help and the visitor adds nothing.
  */
 export function QuickReplies({
   config,
@@ -38,8 +32,6 @@ export function QuickReplies({
   onInsert(text: string): void;
 }) {
   const [notice, setNotice] = useState<string | null>(null);
-  const [picker, setPicker] = useState<Picker>("closed");
-  const [rows, setRows] = useState<Transaction[]>([]);
 
   useEffect(() => {
     if (!notice) return;
@@ -47,24 +39,8 @@ export function QuickReplies({
     return () => window.clearTimeout(timer);
   }, [notice]);
 
-  const openPicker = async () => {
-    setPicker("loading");
-    try {
-      const loaded = await config.loadTransactions();
-      setRows(loaded);
-      setPicker("open");
-    } catch {
-      setPicker("error");
-    }
-  };
-
-  const pickTransaction = (transaction: Transaction) => {
-    onInsert(transactionMessage(transaction, QUICK_REPLIES.transactionHeading));
-    setPicker("closed");
-  };
-
   const showChips = !hideChips;
-  if (!showChips && !notice && picker === "closed") return null;
+  if (!showChips && !notice) return null;
 
   return (
     <div className="quick">
@@ -78,52 +54,6 @@ export function QuickReplies({
           >
             {QUICK_REPLIES.close}
           </button>
-        </div>
-      )}
-
-      {picker === "loading" && <p className="quick-note">{QUICK_REPLIES.loading}</p>}
-
-      {picker === "error" && (
-        <p className="quick-note quick-note-error">
-          {QUICK_REPLIES.transactionFailed}{" "}
-          <button type="button" className="quick-link" onClick={() => void openPicker()}>
-            {QUICK_REPLIES.retry}
-          </button>
-        </p>
-      )}
-
-      {picker === "open" && (
-        <div className="quick-list">
-          <div className="quick-list-head">
-            <span>{QUICK_REPLIES.transactionHeading}</span>
-            <button
-              type="button"
-              className="quick-link"
-              onClick={() => setPicker("closed")}
-            >
-              {QUICK_REPLIES.close}
-            </button>
-          </div>
-          {rows.length === 0 ? (
-            <p className="quick-note">{QUICK_REPLIES.transactionEmpty}</p>
-          ) : (
-            <ul>
-              {rows.map((transaction) => (
-                <li key={transaction.kode}>
-                  <button type="button" onClick={() => pickTransaction(transaction)}>
-                    <span className="quick-row-top">
-                      <strong>{transaction.produk || transaction.kode}</strong>
-                      <em>{formatTransactionTime(transaction.waktu)}</em>
-                    </span>
-                    <span className="quick-row-bottom">
-                      {transaction.kode}
-                      {transaction.tujuan ? ` · ${transaction.tujuan}` : ""}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
         </div>
       )}
 
@@ -143,8 +73,8 @@ export function QuickReplies({
           <button
             type="button"
             className="quick-chip"
-            disabled={disabled || picker === "loading"}
-            onClick={() => void openPicker()}
+            disabled={disabled}
+            onClick={() => onInsert(QUICK_REPLIES.transactionText(config.code))}
           >
             {QUICK_REPLIES.transactionLabel}
           </button>
