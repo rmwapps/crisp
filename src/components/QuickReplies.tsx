@@ -7,7 +7,11 @@ import {
 } from "../reseller";
 
 export interface QuickReplyConfig {
-  /** Reseller code for the "transaksi dibatasi" reply; `null` when unknown. */
+  /**
+   * Reseller code, `null` when the Authorization header could not be decrypted.
+   * Doubles as the switch for the transaction reply: the lookup needs a code,
+   * so without one the chip falls back to plain copy.
+   */
   code: string | null;
   loadTransactions(): Promise<Transaction[]>;
 }
@@ -24,6 +28,9 @@ type Picker = "closed" | "loading" | "open" | "error";
  * word, and the stock notice has a chance to be read before a ticket lands in
  * the desk. Nothing here blocks the composer — the notice is an inline strip,
  * the transaction picker a row of buttons, both dismissible.
+ *
+ * The picker only makes sense with a reseller code to look up: when decryption
+ * failed the chip is "Bantu cek transaksi" instead and just asks for help.
  */
 export function QuickReplies({
   config,
@@ -40,6 +47,9 @@ export function QuickReplies({
   const [notice, setNotice] = useState<string | null>(null);
   const [picker, setPicker] = useState<Picker>("closed");
   const [rows, setRows] = useState<Transaction[]>([]);
+
+  /** Decryption succeeded: there is a code, so the lookup can resolve rows. */
+  const canLookup = config.code !== null;
 
   useEffect(() => {
     if (!notice) return;
@@ -143,10 +153,18 @@ export function QuickReplies({
           <button
             type="button"
             className="quick-chip"
-            disabled={disabled || picker === "loading"}
-            onClick={() => void openPicker()}
+            disabled={disabled || (canLookup && picker === "loading")}
+            onClick={() => {
+              if (!canLookup) {
+                onInsert(QUICK_REPLIES.transactionFallbackText);
+                return;
+              }
+              void openPicker();
+            }}
           >
-            {QUICK_REPLIES.transactionLabel}
+            {canLookup
+              ? QUICK_REPLIES.transactionLabel
+              : QUICK_REPLIES.transactionFallbackLabel}
           </button>
           <button
             type="button"

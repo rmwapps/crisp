@@ -10,7 +10,7 @@ Three chips above the composer, shown until the visitor types something:
 | chip | fills the draft with |
 | --- | --- |
 | `Stok belum masuk` | "Mohon bantu isi, stok saya belum masuk." + a 12s non-blocking notice that top-ups usually land in 5–10 minutes |
-| `Cek transaksi` | opens the visitor's last 5 transactions (`/api/reseller/transactions`), the picked one becomes a message with kode, produk, nomor, tanggal |
+| `Cek transaksi` | opens the visitor's last 5 transactions (`/api/reseller/transactions`), the picked one becomes a message with kode, produk, nomor, tanggal. Falls back to `Bantu cek transaksi` → "Mohon bantu cek transaksi saya" when decryption failed and there is no code to look up |
 | `Transaksi dibatasi` | "Mohon bantu kendala transaksi dibatasi, ID saya adalah: <kode>" |
 
 **None of them send.** A tap only writes into the draft, same contract as
@@ -23,6 +23,11 @@ is one `onSend(text)` call in `QuickReplies`.
 token → code from the token, bearer key stays server-side). Upstream is
 `/reseller/<kode>/transaksi?limit=n`, the limit clamped to 5, no cache, and only
 `kode`, `kode_produk`, `tgl_entri`, `tujuan` survive the whitelist.
+
+**No code, no lookup.** `QuickReplyConfig.code` is the decrypted reseller code
+(`null` when the Authorization header failed to decrypt). With a code the chip
+is the transaction picker; without one there is nothing the endpoint could
+resolve, so the chip is `Bantu cek transaksi` and only fills plain copy.
 
 ## Reseller profile in `custom_data`
 

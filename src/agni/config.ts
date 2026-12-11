@@ -61,6 +61,13 @@ export const QUICK_REPLIES = {
   retry: "Coba lagi",
   close: "Tutup",
 
+  /**
+   * Used instead of the picker when decryption failed: with no reseller code
+   * the lookup cannot resolve anything, so the chip just asks for help.
+   */
+  transactionFallbackLabel: "Bantu cek transaksi",
+  transactionFallbackText: "Mohon bantu cek transaksi saya",
+
   limitedLabel: "Transaksi dibatasi",
   limitedText: (code: string | null) =>
     `Mohon bantu kendala transaksi dibatasi, ID saya adalah: ${code ?? ""}`.trim(),
