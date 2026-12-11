@@ -3,26 +3,26 @@
 ## Quick replies
 
 **Status:** implemented — `src/components/QuickReplies.tsx`, copy in
-`src/agni/config.ts` (`QUICK_REPLIES`).
+`src/agni/config.ts` (`QUICK_REPLIES`), transactions endpoint in `middleware.ts`.
 
-Chips above the composer, shown until the visitor types something:
+Three chips above the composer, shown until the visitor types something:
 
 | chip | fills the draft with |
 | --- | --- |
 | `Stok belum masuk` | "Mohon bantu isi, stok saya belum masuk." + a 12s non-blocking notice that top-ups usually land in 5–10 minutes |
-| `Bantu cek transaksi` | "Mohon bantu cek transaksi saya, ID saya adalah: <kode>", or without the ID clause when decryption failed |
+| `Cek transaksi` | opens the visitor's last 5 transactions (`/api/reseller/transactions`), the picked one becomes a message with kode, produk, nomor, tanggal |
 | `Transaksi dibatasi` | "Mohon bantu kendala transaksi dibatasi, ID saya adalah: <kode>" |
 
-**No transaction lookup.** The picker that fetched `/api/reseller/transactions`
-is gone on purpose: the desk can find the transaction from the reseller code in
-`custom_data`, and the lookup added a round trip that failed whenever the token
-could not be decrypted. The chip is plain copy now.
-
 **None of them send.** A tap only writes into the draft, same contract as
-`?message=` — the visitor reviews (their code) and presses send. The stock
-notice therefore has time to be read instead of turning into a ticket. Flip
-this later if you want the chips to send straight away; it is one `onSend(text)`
-call in `QuickReplies`.
+`?message=` — the visitor reviews (their code, the transaction they picked) and
+presses send. The stock notice therefore has time to be read instead of turning
+into a ticket. Flip this later if you want the chips to send straight away; it
+is one `onSend(text)` call in `QuickReplies`.
+
+`GET /api/reseller/transactions?limit=5` reuses the profile's guard (own signed
+token → code from the token, bearer key stays server-side). Upstream is
+`/reseller/<kode>/transaksi?limit=n`, the limit clamped to 5, no cache, and only
+`kode`, `kode_produk`, `tgl_entri`, `tujuan` survive the whitelist.
 
 ## Reseller profile in `custom_data`
 
@@ -115,7 +115,7 @@ session is still admitted.
 - The renewal runs once per boot, so a reseller whose saldo changes mid-session
   is not refreshed until the next reload.
 - Profile lookups are cached in memory per `brand:kode` for 2 minutes, per edge
-  isolate.
+  isolate; transactions are never cached.
 - `vite dev` has no middleware, so `/api/reseller` falls through to
   `index.html`; the client treats that as "no profile" and carries on. Use
   `vercel dev` to exercise the real path.

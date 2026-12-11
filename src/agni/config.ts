@@ -53,13 +53,12 @@ export const QUICK_REPLIES = {
   followUpLabel: "Follow up",
   followUpText: "Bagaimana kelanjutan komplain saya kak?",
 
-  /**
-   * No transaction lookup: the desk looks it up from the reseller code. When
-   * decryption failed there is no code, so the message carries no ID.
-   */
-  transactionLabel: "Bantu cek transaksi",
-  transactionText: (code: string | null) =>
-    `Mohon bantu cek transaksi saya${code ? `, ID saya adalah: ${code}` : ""}`.trim(),
+  transactionLabel: "Cek transaksi",
+  transactionHeading: "Mohon bantu cek transaksi saya",
+  transactionEmpty: "Belum ada transaksi yang bisa dipilih.",
+  transactionFailed: "Transaksi tidak bisa dimuat.",
+  loading: "Memuat transaksi…",
+  retry: "Coba lagi",
   close: "Tutup",
 
   limitedLabel: "Transaksi dibatasi",
