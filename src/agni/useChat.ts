@@ -405,11 +405,17 @@ export function useChat(
           client.rememberSent(snapshot());
         } else if (renew) {
           /**
-           * `POST /support/session` is an upsert: custom_data merges key by key
-           * and the existing conversation is reused, so this is how a visitor
-           * whose conversation predates the profile gets it — without losing
-           * the transcript or opening a second chat. Sent at most once per
-           * boot, and only when the payload differs from the last one.
+           * `POST /support/session` is an upsert: `custom_data` merges key by key
+           * and the desk continues the visitor's newest conversation — an open
+           * one first, otherwise the newest resolved one — so this is how a
+           * visitor whose conversation predates the profile gets it, without
+           * losing the transcript or opening a second chat. Sent at most once
+           * per boot, and only when the payload differs from the last one.
+           *
+           * That "a resolved thread is still yours" rule lives in the desk
+           * (`continuing_conversation`, customer_chat/mod.rs, 2026-12-11).
+           * Against an older build this POST opens a fresh empty conversation
+           * the first time it runs after an agent resolved the chat.
            */
           debug("[agni-renew] updating stored identity and custom_data");
           try {

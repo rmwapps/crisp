@@ -15,9 +15,10 @@ export interface SessionPlan {
    * Send the payload even though a session already exists.
    *
    * `POST /support/session` is an upsert — `custom_data` merges key by key and
-   * the active conversation is reused — so this is how a conversation created
-   * before the profile existed, or before the reseller changed tier, gets the
-   * new values. It never opens a second conversation.
+   * the desk continues the visitor's newest conversation, resolved ones
+   * included — so this is how a conversation created before the profile
+   * existed, or before the reseller changed tier, gets the new values. It does
+   * not open a second conversation.
    */
   renew: boolean;
 }

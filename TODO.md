@@ -94,9 +94,17 @@ there if the desk genuinely needs it; never forward the raw row.
 ### Renewals — how existing conversations get the profile
 
 `POST /support/session` is an **upsert** (Agni `customer_chat/mod.rs`), not an
-insert: `custom_data` merges key by key, the active conversation is reused, and
+insert: `custom_data` merges key by key, the visitor's newest conversation is
+continued — an open one first, otherwise the newest resolved one — and
 `name`/`email`/`avatar` are overwritten. So a second POST is the update path —
 there is no `PUT` for customers, and none is needed.
+
+That "a resolved thread is still yours" rule is the desk's, changed on
+2026-12-11 (`continuing_conversation`). Before it, the desk only reused a
+conversation with `status <> 'closed'`, so the first renewal after an agent
+resolved the chat created a new, empty conversation for the same member: the
+visitor saw their history disappear and the desk collected one thread per boot.
+If the desk is ever rolled back to an older build, renewals fork again.
 
 `src/agni/session.ts#planSession()` decides this before the boot touches Agni,
 and each rule comes from the server's own behaviour:

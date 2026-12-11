@@ -68,9 +68,10 @@ export interface AgniSite {
  * What we last asked Agni to store for this brand.
  *
  * `POST /support/session` is an upsert: `custom_data` merges key by key and the
- * active conversation is reused, so a second POST is how new desk data is
- * applied. Each POST still mints a session and writes an audit row, so it is
- * only worth sending when something actually changed.
+ * desk continues the visitor's newest conversation (an open one first, else the
+ * newest resolved one, which writing reopens), so a second POST is how new desk
+ * data is applied. Each POST still mints a session and writes an audit row, so
+ * it is only worth sending when something actually changed.
  */
 export interface SentSnapshot {
   name: string;
