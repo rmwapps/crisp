@@ -151,7 +151,7 @@ export function QuickReplies({
       )}
 
       {showChips && (
-        <div className="quick-chips" role="group" aria-label={QUICK_REPLIES.heading}>
+        <div className="quick-row" role="group" aria-label={QUICK_REPLIES.heading}>
           {showFaqChip && faq && (
             <button
               type="button"
@@ -163,7 +163,7 @@ export function QuickReplies({
             </button>
           )}
           {showQuickChips && (
-            <>
+            <div className="quick-chips">
               <button
                 type="button"
                 className="quick-chip"
@@ -218,7 +218,7 @@ export function QuickReplies({
               >
                 {QUICK_REPLIES.followUpLabel}
               </button>
-            </>
+            </div>
           )}
         </div>
       )}

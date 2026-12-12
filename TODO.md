@@ -48,10 +48,11 @@ collapse the bot mid-typing; the timer finishes and the answer is there when it
 is reopened.
 
 On an empty transcript the bot is shown in full. When the first history load
-finds messages, the bot hides behind a small `FAQ Bot` chip in the quick-reply
-row above the composer; tapping it puts the full bot back into the same
-timeline, tapping again hides it. The chip stays visible while the visitor
-types, unlike the canned replies. Interacting with the bot keeps it open through
+finds messages, the bot hides behind a small `FAQ Bot` chip pinned to the left
+of the quick-reply row above the composer; tapping it puts the full bot back
+into the same timeline, tapping again hides it. The chip sits outside the
+scrolling canned replies, so it stays in reach after the visitor scrolls that
+row to the right, and it survives typing. Interacting with the bot keeps it open through
 the first incoming real message; otherwise that message collapses it to the
 chip. `chat.historyLoaded` gates the decision so the full bot does not flash
 before history arrives. The open/closed choice is per page load, not persisted.

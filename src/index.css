@@ -558,8 +558,19 @@ body {
     cursor: pointer;
 }
 
+/* The FAQ chip sits outside the scrolling canned replies: it stays in reach
+   however far the visitor has scrolled the other chips to the right. */
+.quick-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
 .quick-chips {
     display: flex;
+    flex: 1;
+    min-width: 0;
     gap: 6px;
     overflow-x: auto;
     padding-bottom: 2px;
