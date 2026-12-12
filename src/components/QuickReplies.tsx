@@ -2,19 +2,24 @@ import { useEffect, useState } from "react";
 import { QUICK_REPLIES } from "../agni/config";
 import { FAQ_COPY } from "../faq";
 import {
+  depositKey,
+  depositMessage,
+  formatRupiah,
   formatTransactionTime,
   transactionMessage,
+  type Deposit,
   type Transaction,
 } from "../reseller";
 
 export interface QuickReplyConfig {
   /**
    * Reseller code, `null` when the Authorization header could not be decrypted.
-   * Doubles as the switch for the transaction reply: the lookup needs a code,
-   * so without one the chip falls back to plain copy.
+   * Doubles as the switch for the transaction and deposit replies: both lookups
+   * need a code, so without one the chips fall back to plain copy.
    */
   code: string | null;
   loadTransactions(): Promise<Transaction[]>;
+  loadDeposits(): Promise<Deposit[]>;
 }
 
 /** The tiny `FAQ Bot` control, shown once real history pushes the bot away. */
@@ -29,16 +34,23 @@ const NOTICE_MS = 12_000;
 
 type Picker = "closed" | "loading" | "open" | "error";
 
+/** One pick list serves both chips; only the rows and copy differ. */
+type PickerKind = "transactions" | "deposits";
+
 /**
  * Canned replies above the composer.
  *
  * Every chip fills the draft instead of sending: the visitor keeps the last
  * word, and the stock notice has a chance to be read before a ticket lands in
  * the desk. Nothing here blocks the composer — the notice is an inline strip,
- * the transaction picker a row of buttons, both dismissible.
+ * the pick lists a row of buttons, both dismissible.
  *
- * The picker only makes sense with a reseller code to look up: when decryption
- * failed the chip is "Bantu cek transaksi" instead and just asks for help.
+ * The stock chip opens the visitor's last few deposits next to its notice, so
+ * "stok belum masuk" can carry the amount and date the desk needs to trace it.
+ *
+ * The pickers only make sense with a reseller code to look up: when decryption
+ * failed the transaction chip is "Bantu cek transaksi" instead and just asks
+ * for help, and the stock chip stays text plus notice.
  */
 export function QuickReplies({
   config,
@@ -56,9 +68,11 @@ export function QuickReplies({
 }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [picker, setPicker] = useState<Picker>("closed");
-  const [rows, setRows] = useState<Transaction[]>([]);
+  const [kind, setKind] = useState<PickerKind>("transactions");
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [deposits, setDeposits] = useState<Deposit[]>([]);
 
-  /** Decryption succeeded: there is a code, so the lookup can resolve rows. */
+  /** Decryption succeeded: there is a code, so the lookups can resolve rows. */
   const canLookup = config.code !== null;
 
   useEffect(() => {
@@ -67,11 +81,12 @@ export function QuickReplies({
     return () => window.clearTimeout(timer);
   }, [notice]);
 
-  const openPicker = async () => {
+  const openPicker = async (which: PickerKind) => {
+    setKind(which);
     setPicker("loading");
     try {
-      const loaded = await config.loadTransactions();
-      setRows(loaded);
+      if (which === "deposits") setDeposits(await config.loadDeposits());
+      else setTransactions(await config.loadTransactions());
       setPicker("open");
     } catch {
       setPicker("error");
@@ -82,6 +97,27 @@ export function QuickReplies({
     onInsert(transactionMessage(transaction, QUICK_REPLIES.transactionHeading));
     setPicker("closed");
   };
+
+  const pickDeposit = (deposit: Deposit) => {
+    onInsert(depositMessage(deposit, QUICK_REPLIES.depositHeading));
+    setPicker("closed");
+  };
+
+  const showDeposits = kind === "deposits";
+  const listCopy = showDeposits
+    ? {
+        heading: QUICK_REPLIES.depositHeading,
+        empty: QUICK_REPLIES.depositEmpty,
+        failed: QUICK_REPLIES.depositFailed,
+        loading: QUICK_REPLIES.depositLoading,
+      }
+    : {
+        heading: QUICK_REPLIES.transactionHeading,
+        empty: QUICK_REPLIES.transactionEmpty,
+        failed: QUICK_REPLIES.transactionFailed,
+        loading: QUICK_REPLIES.loading,
+      };
+  const busy = canLookup && picker === "loading";
 
   const showFaqChip = faq?.visible === true;
   const showQuickChips = !hideChips;
@@ -104,12 +140,18 @@ export function QuickReplies({
         </div>
       )}
 
-      {picker === "loading" && <p className="quick-note">{QUICK_REPLIES.loading}</p>}
+      {picker === "loading" && (
+        <p className="quick-note">{listCopy.loading}</p>
+      )}
 
       {picker === "error" && (
         <p className="quick-note quick-note-error">
-          {QUICK_REPLIES.transactionFailed}{" "}
-          <button type="button" className="quick-link" onClick={() => void openPicker()}>
+          {listCopy.failed}{" "}
+          <button
+            type="button"
+            className="quick-link"
+            onClick={() => void openPicker(kind)}
+          >
             {QUICK_REPLIES.retry}
           </button>
         </p>
@@ -118,7 +160,7 @@ export function QuickReplies({
       {picker === "open" && (
         <div className="quick-list">
           <div className="quick-list-head">
-            <span>{QUICK_REPLIES.transactionHeading}</span>
+            <span>{listCopy.heading}</span>
             <button
               type="button"
               className="quick-link"
@@ -127,11 +169,36 @@ export function QuickReplies({
               {QUICK_REPLIES.close}
             </button>
           </div>
-          {rows.length === 0 ? (
-            <p className="quick-note">{QUICK_REPLIES.transactionEmpty}</p>
+          {showDeposits ? (
+            deposits.length === 0 ? (
+              <p className="quick-note">{listCopy.empty}</p>
+            ) : (
+              <ul>
+                {deposits.map((deposit) => (
+                  <li key={depositKey(deposit)}>
+                    <button type="button" onClick={() => pickDeposit(deposit)}>
+                      <span className="quick-row-top">
+                        <strong>
+                          {formatRupiah(deposit.jumlah) || "Deposit"}
+                        </strong>
+                        <em>{formatTransactionTime(deposit.waktu)}</em>
+                      </span>
+                      <span className="quick-row-bottom">
+                        {deposit.statusLabel || deposit.status || "—"}
+                        {deposit.tglStatus
+                          ? ` · ${formatTransactionTime(deposit.tglStatus)}`
+                          : ""}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )
+          ) : transactions.length === 0 ? (
+            <p className="quick-note">{listCopy.empty}</p>
           ) : (
             <ul>
-              {rows.map((transaction) => (
+              {transactions.map((transaction) => (
                 <li key={transaction.kode}>
                   <button type="button" onClick={() => pickTransaction(transaction)}>
                     <span className="quick-row-top">
@@ -167,10 +234,11 @@ export function QuickReplies({
               <button
                 type="button"
                 className="quick-chip"
-                disabled={disabled}
+                disabled={disabled || busy}
                 onClick={() => {
                   onInsert(QUICK_REPLIES.stockText);
                   setNotice(QUICK_REPLIES.stockNotice);
+                  if (canLookup) void openPicker("deposits");
                 }}
               >
                 {QUICK_REPLIES.stockLabel}
@@ -178,13 +246,13 @@ export function QuickReplies({
               <button
                 type="button"
                 className="quick-chip"
-                disabled={disabled || (canLookup && picker === "loading")}
+                disabled={disabled || busy}
                 onClick={() => {
                   if (!canLookup) {
                     onInsert(QUICK_REPLIES.transactionFallbackText);
                     return;
                   }
-                  void openPicker();
+                  void openPicker("transactions");
                 }}
               >
                 {canLookup

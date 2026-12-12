@@ -7,7 +7,7 @@ import DebugPanel, { debug } from "./DebugPanel";
 import { createClient } from "./agni/api";
 import { CHAT_COPY } from "./agni/config";
 import { resolveIdentity, type Identity } from "./agni/identity";
-import { fetchTransactions } from "./agni/resellerApi";
+import { fetchDeposits, fetchTransactions } from "./agni/resellerApi";
 import { PREFILL_DRAFT } from "./agni/prefill";
 import { useChat } from "./agni/useChat";
 import { useLinkInterceptor } from "./agni/useLinkInterceptor";
@@ -50,6 +50,7 @@ export default function App() {
     () => ({
       code: me?.profile?.kode || me?.name || null,
       loadTransactions: () => fetchTransactions(brand),
+      loadDeposits: () => fetchDeposits(brand),
     }),
     [brand, me],
   );

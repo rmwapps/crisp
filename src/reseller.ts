@@ -48,6 +48,7 @@ export interface ResellerProfile {
 
 export const RESELLER_ENDPOINT = "/api/reseller";
 export const RESELLER_TRANSACTIONS_ENDPOINT = "/api/reseller/transactions";
+export const RESELLER_DEPOSITS_ENDPOINT = "/api/reseller/deposits";
 
 /** Upstream sends `transaksi: [...]` with these four fields. */
 export interface TransactionRow {
@@ -66,6 +67,7 @@ export interface Transaction {
 
 /** Never ask for more than a handful: the reply shows a short pick list. */
 export const TRANSACTION_LIMIT = 5;
+export const DEPOSIT_LIMIT = 5;
 
 /**
  * Read a `?limit=` the caller may or may not have sent.
@@ -74,11 +76,14 @@ export const TRANSACTION_LIMIT = 5;
  * clamped to 1 and the pick list showed a single row. Missing or unparseable
  * means the default, not the minimum.
  */
-export function parseLimit(raw: string | null): number {
-  if (raw === null || raw.trim() === "") return TRANSACTION_LIMIT;
+export function parseLimit(
+  raw: string | null,
+  max: number = TRANSACTION_LIMIT,
+): number {
+  if (raw === null || raw.trim() === "") return max;
   const asked = Number(raw);
-  if (!Number.isFinite(asked)) return TRANSACTION_LIMIT;
-  return Math.min(Math.max(Math.trunc(asked), 1), TRANSACTION_LIMIT);
+  if (!Number.isFinite(asked)) return max;
+  return Math.min(Math.max(Math.trunc(asked), 1), max);
 }
 
 function scalar(value: unknown): string {
@@ -150,6 +155,87 @@ export function transactionMessage(
   if (transaction.waktu) {
     lines.push(`Tanggal: ${formatTransactionTime(transaction.waktu)}`);
   }
+  return lines.join("\n");
+}
+
+/**
+ * Upstream sends `deposit: [...]`. Only these five fields are read; the raw row
+ * (which also carries `kode_reseller`) never leaves the server.
+ */
+export interface DepositRow {
+  jumlah?: number | string | null;
+  status?: string | null;
+  status_label?: string | null;
+  waktu?: string | null;
+  tgl_status?: string | null;
+}
+
+export interface Deposit {
+  jumlah: number | null;
+  status: string;
+  statusLabel: string;
+  waktu: string;
+  tglStatus: string;
+}
+
+function amount(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string") {
+    const parsed = Number(value.trim());
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return null;
+}
+
+export function pickDeposit(row: DepositRow): Deposit | null {
+  const waktu = scalar(row.waktu);
+  const jumlah = amount(row.jumlah);
+  // A row without a date or an amount cannot be told apart from any other.
+  if (!waktu && jumlah === null) return null;
+  return {
+    jumlah,
+    status: scalar(row.status),
+    statusLabel: scalar(row.status_label),
+    waktu,
+    tglStatus: scalar(row.tgl_status),
+  };
+}
+
+export function pickDeposits(rows: unknown): Deposit[] {
+  if (!Array.isArray(rows)) return [];
+  const out: Deposit[] = [];
+  for (const row of rows) {
+    if (!row || typeof row !== "object") continue;
+    const picked = pickDeposit(row as DepositRow);
+    if (picked) out.push(picked);
+    if (out.length >= DEPOSIT_LIMIT) break;
+  }
+  return out;
+}
+
+/** `503359` → `Rp503.359`; `null` → empty, so the message skips the line. */
+export function formatRupiah(value: number | null): string {
+  if (value === null || !Number.isFinite(value)) return "";
+  const rounded = Math.trunc(value);
+  const sign = rounded < 0 ? "-" : "";
+  const digits = String(Math.abs(rounded)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return `Rp${sign}${digits}`;
+}
+
+/** Stable key for a deposit row: upstream sends no id. */
+export function depositKey(deposit: Deposit): string {
+  return `${deposit.waktu}|${deposit.jumlah}|${deposit.status}`;
+}
+
+/** The message a visitor sends after picking a deposit. */
+export function depositMessage(deposit: Deposit, heading: string): string {
+  const lines = [heading];
+  const rupiah = formatRupiah(deposit.jumlah);
+  if (rupiah) lines.push(`Jumlah: ${rupiah}`);
+  if (deposit.waktu) {
+    lines.push(`Tanggal: ${formatTransactionTime(deposit.waktu)}`);
+  }
+  if (deposit.statusLabel) lines.push(`Status: ${deposit.statusLabel}`);
   return lines.join("\n");
 }
 

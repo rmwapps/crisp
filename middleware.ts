@@ -381,6 +381,7 @@ export interface ResellerProfile {
 
 export const RESELLER_ENDPOINT = "/api/reseller";
 export const RESELLER_TRANSACTIONS_ENDPOINT = "/api/reseller/transactions";
+export const RESELLER_DEPOSITS_ENDPOINT = "/api/reseller/deposits";
 
 /** Upstream sends `transaksi: [...]` with these four fields. */
 export interface TransactionRow {
@@ -399,6 +400,7 @@ export interface Transaction {
 
 /** Never ask for more than a handful: the reply shows a short pick list. */
 export const TRANSACTION_LIMIT = 5;
+export const DEPOSIT_LIMIT = 5;
 
 /**
  * Read a `?limit=` the caller may or may not have sent.
@@ -407,11 +409,14 @@ export const TRANSACTION_LIMIT = 5;
  * clamped to 1 and the pick list showed a single row. Missing or unparseable
  * means the default, not the minimum.
  */
-export function parseLimit(raw: string | null): number {
-  if (raw === null || raw.trim() === "") return TRANSACTION_LIMIT;
+export function parseLimit(
+  raw: string | null,
+  max: number = TRANSACTION_LIMIT,
+): number {
+  if (raw === null || raw.trim() === "") return max;
   const asked = Number(raw);
-  if (!Number.isFinite(asked)) return TRANSACTION_LIMIT;
-  return Math.min(Math.max(Math.trunc(asked), 1), TRANSACTION_LIMIT);
+  if (!Number.isFinite(asked)) return max;
+  return Math.min(Math.max(Math.trunc(asked), 1), max);
 }
 
 function scalar(value: unknown): string {
@@ -483,6 +488,87 @@ export function transactionMessage(
   if (transaction.waktu) {
     lines.push(`Tanggal: ${formatTransactionTime(transaction.waktu)}`);
   }
+  return lines.join("\n");
+}
+
+/**
+ * Upstream sends `deposit: [...]`. Only these five fields are read; the raw row
+ * (which also carries `kode_reseller`) never leaves the server.
+ */
+export interface DepositRow {
+  jumlah?: number | string | null;
+  status?: string | null;
+  status_label?: string | null;
+  waktu?: string | null;
+  tgl_status?: string | null;
+}
+
+export interface Deposit {
+  jumlah: number | null;
+  status: string;
+  statusLabel: string;
+  waktu: string;
+  tglStatus: string;
+}
+
+function amount(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string") {
+    const parsed = Number(value.trim());
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return null;
+}
+
+export function pickDeposit(row: DepositRow): Deposit | null {
+  const waktu = scalar(row.waktu);
+  const jumlah = amount(row.jumlah);
+  // A row without a date or an amount cannot be told apart from any other.
+  if (!waktu && jumlah === null) return null;
+  return {
+    jumlah,
+    status: scalar(row.status),
+    statusLabel: scalar(row.status_label),
+    waktu,
+    tglStatus: scalar(row.tgl_status),
+  };
+}
+
+export function pickDeposits(rows: unknown): Deposit[] {
+  if (!Array.isArray(rows)) return [];
+  const out: Deposit[] = [];
+  for (const row of rows) {
+    if (!row || typeof row !== "object") continue;
+    const picked = pickDeposit(row as DepositRow);
+    if (picked) out.push(picked);
+    if (out.length >= DEPOSIT_LIMIT) break;
+  }
+  return out;
+}
+
+/** `503359` → `Rp503.359`; `null` → empty, so the message skips the line. */
+export function formatRupiah(value: number | null): string {
+  if (value === null || !Number.isFinite(value)) return "";
+  const rounded = Math.trunc(value);
+  const sign = rounded < 0 ? "-" : "";
+  const digits = String(Math.abs(rounded)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return `Rp${sign}${digits}`;
+}
+
+/** Stable key for a deposit row: upstream sends no id. */
+export function depositKey(deposit: Deposit): string {
+  return `${deposit.waktu}|${deposit.jumlah}|${deposit.status}`;
+}
+
+/** The message a visitor sends after picking a deposit. */
+export function depositMessage(deposit: Deposit, heading: string): string {
+  const lines = [heading];
+  const rupiah = formatRupiah(deposit.jumlah);
+  if (rupiah) lines.push(`Jumlah: ${rupiah}`);
+  if (deposit.waktu) {
+    lines.push(`Tanggal: ${formatTransactionTime(deposit.waktu)}`);
+  }
+  if (deposit.statusLabel) lines.push(`Status: ${deposit.statusLabel}`);
   return lines.join("\n");
 }
 
@@ -771,6 +857,36 @@ async function resellerResponse(
 }
 
 /**
+ * One upstream GET against a reseller sub-resource. `null` covers both a
+ * rejected upstream and a network failure: every caller answers 502 either way.
+ */
+async function fetchResellerList(
+  kode: string,
+  suffix: string,
+): Promise<{ payload: Record<string, unknown> | null } | null> {
+  const key = (process.env.RESELLER_API_KEY || "").trim();
+  const target =
+    `${RESELLER_ORIGIN}${RESELLER_PATH}/${encodeURIComponent(kode)}${suffix}`;
+
+  try {
+    const response = await fetch(target, {
+      headers: {
+        Accept: "application/json",
+        "x-reseller-api-key": asBearer(key),
+      },
+    });
+    if (!response.ok) return null;
+    const payload = (await response.json().catch(() => null)) as Record<
+      string,
+      unknown
+    > | null;
+    return { payload };
+  } catch {
+    return null;
+  }
+}
+
+/**
  * GET /api/reseller/transactions — the visitor's last few transactions, for
  * the "cek transaksi" quick reply. Same token guard as the profile: the bearer
  * key stays here and the code comes from the token, never from the query.
@@ -784,35 +900,42 @@ async function transactionsResponse(
   if (!check.ok) return check.response;
   const kode = check.kode;
 
-  const limit = parseLimit(url.searchParams.get("limit"));
-
-  const key = (process.env.RESELLER_API_KEY || "").trim();
-  const target =
-    `${RESELLER_ORIGIN}${RESELLER_PATH}/${encodeURIComponent(kode)}` +
-    `/transaksi?limit=${limit}`;
-
-  let payload: { transaksi?: unknown } | null = null;
-  try {
-    const response = await fetch(target, {
-      headers: {
-        Accept: "application/json",
-        "x-reseller-api-key": asBearer(key),
-      },
-    });
-    if (!response.ok) {
-      return json({ error: "transactions_unavailable", code: kode }, 502);
-    }
-    payload = (await response.json().catch(() => null)) as {
-      transaksi?: unknown;
-    } | null;
-  } catch {
+  const limit = parseLimit(url.searchParams.get("limit"), TRANSACTION_LIMIT);
+  const result = await fetchResellerList(kode, `/transaksi?limit=${limit}`);
+  if (!result) {
     return json({ error: "transactions_unavailable", code: kode }, 502);
   }
 
   // Live data, so no cache; only the row shape is whitelisted, never the payload.
   return json({
     code: kode,
-    transactions: pickTransactions(payload && payload.transaksi),
+    transactions: pickTransactions(result.payload && result.payload.transaksi),
+  });
+}
+
+/**
+ * GET /api/reseller/deposits — the visitor's last few deposits, for the "stok
+ * belum masuk" chip. Same guard and whitelist rule as transactions; upstream
+ * exposes them under `/deposit`, not `/deposits`.
+ */
+async function depositsResponse(
+  request: Request,
+  url: URL,
+  brand: BrandKey,
+): Promise<Response> {
+  const check = await verifiedCode(request, url, brand);
+  if (!check.ok) return check.response;
+  const kode = check.kode;
+
+  const limit = parseLimit(url.searchParams.get("limit"), DEPOSIT_LIMIT);
+  const result = await fetchResellerList(kode, `/deposit?limit=${limit}`);
+  if (!result) {
+    return json({ error: "deposits_unavailable", code: kode }, 502);
+  }
+
+  return json({
+    code: kode,
+    deposits: pickDeposits(result.payload && result.payload.deposit),
   });
 }
 
@@ -827,6 +950,10 @@ export default async function middleware(
   // never be a way past the token check on the profile endpoint.
   if (url.pathname === RESELLER_TRANSACTIONS_ENDPOINT) {
     return transactionsResponse(request, url, brand);
+  }
+
+  if (url.pathname === RESELLER_DEPOSITS_ENDPOINT) {
+    return depositsResponse(request, url, brand);
   }
 
   if (url.pathname === RESELLER_ENDPOINT) {

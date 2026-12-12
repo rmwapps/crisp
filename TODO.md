@@ -9,7 +9,7 @@ Three chips above the composer, shown until the visitor types something:
 
 | chip | fills the draft with |
 | --- | --- |
-| `Stok belum masuk` | "Mohon bantu isi, stok saya belum masuk." + a 12s non-blocking notice that top-ups usually land in 5–10 minutes |
+| `Stok belum masuk` | "Mohon bantu isi, stok saya belum masuk." + a 12s non-blocking notice that top-ups usually land in 5–10 minutes, and the visitor's last 5 deposits (`/api/reseller/deposits`). Picking one replaces the draft with heading, jumlah, tanggal, status |
 | `Cek transaksi` | opens the visitor's last 5 transactions (`/api/reseller/transactions`), the picked one becomes a message with kode, produk, nomor, tanggal. Falls back to `Bantu cek transaksi` → "Mohon bantu cek transaksi saya" when decryption failed and there is no code to look up |
 | `Transaksi dibatasi` | "Mohon bantu kendala transaksi dibatasi, ID saya adalah: <kode>" |
 
@@ -23,6 +23,19 @@ is one `onSend(text)` call in `QuickReplies`.
 token → code from the token, bearer key stays server-side). Upstream is
 `/reseller/<kode>/transaksi?limit=n`, the limit clamped to 5, no cache, and only
 `kode`, `kode_produk`, `tgl_entri`, `tujuan` survive the whitelist.
+
+`GET /api/reseller/deposits?limit=5` is the same guard, upstream
+`/reseller/<kode>/deposit?limit=n` (singular upstream, plural on our side), and
+only `jumlah`, `status`, `status_label`, `waktu`, `tgl_status` survive — the raw
+row also carries `kode_reseller`, which is not forwarded. A deposit with neither
+`waktu` nor a numeric `jumlah` is dropped: there would be no way to tell the
+visitor which top-up they picked. `jumlah` may arrive as a string; it is
+normalised to a number and formatted `Rp50.359` in `depositMessage()`.
+
+Both lists share one picker: `QuickReplies` keeps the last opened kind
+(`transactions` | `deposits`) so retry re-runs the right loader. Without a
+reseller code the stock chip stays text plus notice and never calls the
+endpoint; the transaction chip falls back to plain copy as before.
 
 **No code, no lookup.** `QuickReplyConfig.code` is the decrypted reseller code
 (`null` when the Authorization header failed to decrypt). With a code the chip

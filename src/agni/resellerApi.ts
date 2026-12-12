@@ -1,6 +1,8 @@
 import {
+  RESELLER_DEPOSITS_ENDPOINT,
   RESELLER_ENDPOINT,
   RESELLER_TRANSACTIONS_ENDPOINT,
+  type Deposit,
   type ResellerProfile,
   type Transaction,
 } from "../reseller";
@@ -77,4 +79,21 @@ export async function fetchTransactions(brand: string): Promise<Transaction[]> {
   const rows = (payload && payload.transactions) || [];
   debug("[reseller] transactions:", rows.length);
   return rows as Transaction[];
+}
+
+/**
+ * The visitor's last few deposits, for the "stok belum masuk" chip. Throws for
+ * the same reason as `fetchTransactions`: the chip shows a retry instead of
+ * pretending there is nothing to pick.
+ */
+export async function fetchDeposits(brand: string): Promise<Deposit[]> {
+  const response = await request(RESELLER_DEPOSITS_ENDPOINT, brand);
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) {
+    debug("[reseller] deposits unavailable:", response.status, errorCode(payload));
+    throw new Error(errorCode(payload) || "deposits_unavailable");
+  }
+  const rows = (payload && payload.deposits) || [];
+  debug("[reseller] deposits:", rows.length);
+  return rows as Deposit[];
 }

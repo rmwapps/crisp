@@ -42,7 +42,16 @@ export const QUICK_REPLIES = {
   stockLabel: "Stok belum masuk",
   stockText: "Mohon bantu isi, stok saya belum masuk.",
   stockNotice:
-    "Isi stok biasanya masuk dalam 5–10 menit. Cek dulu sebentar, pesannya sudah disiapkan di kolom bawah — kirim kalau ternyata masih belum masuk.",
+    "Isi stok biasanya masuk dalam 5–10 menit. Cek dulu sebentar, pesannya sudah disiapkan di kolom bawah — atau pilih deposit yang belum masuk dari daftar di bawah.",
+
+  /**
+   * The stock chip's pick list: the visitor's last few deposits, so the desk
+   * gets the amount and date instead of only "stok saya belum masuk".
+   */
+  depositHeading: "Mohon bantu isi stok saya yang belum masuk",
+  depositEmpty: "Belum ada deposit yang bisa dipilih.",
+  depositFailed: "Deposit tidak bisa dimuat.",
+  depositLoading: "Memuat deposit…",
 
   nominalLabel: "Salah nominal isi stok.",
   nominalText:
