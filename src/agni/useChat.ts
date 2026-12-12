@@ -14,6 +14,8 @@ import { planSession } from "./session";
 
 export interface Chat {
   started: boolean;
+  /** True once the first history load finished, so "no messages" is real. */
+  historyLoaded: boolean;
   messages: AgniMessage[];
   error: string | null;
   uploading: boolean;
@@ -66,6 +68,7 @@ export function useChat(
   title: string,
 ): Chat {
   const [started, setStarted] = useState(false);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
   const [messages, setMessages] = useState<AgniMessage[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -428,7 +431,12 @@ export function useChat(
         }
         if (cancelled) return;
         admit(session);
-        await loadMessages(true);
+        try {
+          await loadMessages(true);
+        } finally {
+          // Even a failed load must not leave the FAQ waiting forever.
+          if (!cancelled) setHistoryLoaded(true);
+        }
         if (cancelled) return;
         client.markRead();
         beginPolling();
@@ -515,6 +523,7 @@ export function useChat(
   const retry = useCallback(() => {
     setMessages([]);
     setStarted(false);
+    setHistoryLoaded(false);
     setError(null);
     setAttempt((value) => value + 1);
   }, []);
@@ -522,6 +531,7 @@ export function useChat(
 
   return {
     started,
+    historyLoaded,
     messages,
     error,
     uploading,
