@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { QUICK_REPLIES } from "../agni/config";
+import { FAQ_COPY } from "../faq";
 import {
   formatTransactionTime,
   transactionMessage,
@@ -14,6 +15,13 @@ export interface QuickReplyConfig {
    */
   code: string | null;
   loadTransactions(): Promise<Transaction[]>;
+}
+
+/** The tiny `FAQ Bot` control, shown once real history pushes the bot away. */
+export interface QuickReplyFaq {
+  visible: boolean;
+  open: boolean;
+  onToggle(): void;
 }
 
 /** Long enough to read twice, short enough not to sit there all session. */
@@ -34,11 +42,13 @@ type Picker = "closed" | "loading" | "open" | "error";
  */
 export function QuickReplies({
   config,
+  faq,
   hideChips,
   disabled,
   onInsert,
 }: {
   config: QuickReplyConfig;
+  faq?: QuickReplyFaq;
   /** True once the visitor has typed: chips give way to their own words. */
   hideChips: boolean;
   disabled: boolean;
@@ -73,7 +83,10 @@ export function QuickReplies({
     setPicker("closed");
   };
 
-  const showChips = !hideChips;
+  const showFaqChip = faq?.visible === true;
+  const showQuickChips = !hideChips;
+  /** The FAQ control survives typing; the canned replies do not. */
+  const showChips = showQuickChips || showFaqChip;
   if (!showChips && !notice && picker === "closed") return null;
 
   return (
@@ -139,60 +152,74 @@ export function QuickReplies({
 
       {showChips && (
         <div className="quick-chips" role="group" aria-label={QUICK_REPLIES.heading}>
-          <button
-            type="button"
-            className="quick-chip"
-            disabled={disabled}
-            onClick={() => {
-              onInsert(QUICK_REPLIES.stockText);
-              setNotice(QUICK_REPLIES.stockNotice);
-            }}
-          >
-            {QUICK_REPLIES.stockLabel}
-          </button>
-          <button
-            type="button"
-            className="quick-chip"
-            disabled={disabled || (canLookup && picker === "loading")}
-            onClick={() => {
-              if (!canLookup) {
-                onInsert(QUICK_REPLIES.transactionFallbackText);
-                return;
-              }
-              void openPicker();
-            }}
-          >
-            {canLookup
-              ? QUICK_REPLIES.transactionLabel
-              : QUICK_REPLIES.transactionFallbackLabel}
-          </button>
-          <button
-            type="button"
-            className="quick-chip"
-            disabled={disabled}
-            onClick={() => onInsert(QUICK_REPLIES.limitedText(config.code))}
-          >
-            {QUICK_REPLIES.limitedLabel}
-          </button>
-          <button
-            type="button"
-            className="quick-chip"
-            disabled={disabled}
-            onClick={() => {
-              onInsert(QUICK_REPLIES.nominalText);
-              setNotice(QUICK_REPLIES.nominalNotice);
-            }}
-          >
-            {QUICK_REPLIES.nominalLabel}
-          </button>
-          <button
-            type="button"
-            className="quick-chip"
-            disabled={disabled}
-            onClick={() => onInsert(QUICK_REPLIES.followUpText)}
-          >
-            {QUICK_REPLIES.followUpLabel}
-          </button>
+          {showFaqChip && faq && (
+            <button
+              type="button"
+              className={`quick-chip faq-chip${faq.open ? " on" : ""}`}
+              aria-pressed={faq.open}
+              onClick={faq.onToggle}
+            >
+              {FAQ_COPY.chip}
+            </button>
+          )}
+          {showQuickChips && (
+            <>
+              <button
+                type="button"
+                className="quick-chip"
+                disabled={disabled}
+                onClick={() => {
+                  onInsert(QUICK_REPLIES.stockText);
+                  setNotice(QUICK_REPLIES.stockNotice);
+                }}
+              >
+                {QUICK_REPLIES.stockLabel}
+              </button>
+              <button
+                type="button"
+                className="quick-chip"
+                disabled={disabled || (canLookup && picker === "loading")}
+                onClick={() => {
+                  if (!canLookup) {
+                    onInsert(QUICK_REPLIES.transactionFallbackText);
+                    return;
+                  }
+                  void openPicker();
+                }}
+              >
+                {canLookup
+                  ? QUICK_REPLIES.transactionLabel
+                  : QUICK_REPLIES.transactionFallbackLabel}
+              </button>
+              <button
+                type="button"
+                className="quick-chip"
+                disabled={disabled}
+                onClick={() => onInsert(QUICK_REPLIES.limitedText(config.code))}
+              >
+                {QUICK_REPLIES.limitedLabel}
+              </button>
+              <button
+                type="button"
+                className="quick-chip"
+                disabled={disabled}
+                onClick={() => {
+                  onInsert(QUICK_REPLIES.nominalText);
+                  setNotice(QUICK_REPLIES.nominalNotice);
+                }}
+              >
+                {QUICK_REPLIES.nominalLabel}
+              </button>
+              <button
+                type="button"
+                className="quick-chip"
+                disabled={disabled}
+                onClick={() => onInsert(QUICK_REPLIES.followUpText)}
+              >
+                {QUICK_REPLIES.followUpLabel}
+              </button>
+            </>
+          )}
         </div>
       )}
     </div>

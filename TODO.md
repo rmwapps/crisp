@@ -42,12 +42,13 @@ the remaining questions plus `Tanya pertanyaan lain`, which loads five questions
 that were not in the previous batch.
 
 On an empty transcript the bot is shown in full. When the first history load
-finds messages, only one compact `FAQ Bot` row sits after them; opening it puts
-the full bot back into the same timeline. Interacting with the bot keeps it open
-through the first incoming real message; otherwise that message collapses it to
-the compact row. `chat.historyLoaded` gates the decision so the full bot does not
-flash before history arrives. The open/closed choice is per page load, not
-persisted.
+finds messages, the bot hides behind a small `FAQ Bot` chip in the quick-reply
+row above the composer; tapping it puts the full bot back into the same
+timeline, tapping again hides it. The chip stays visible while the visitor
+types, unlike the canned replies. Interacting with the bot keeps it open through
+the first incoming real message; otherwise that message collapses it to the
+chip. `chat.historyLoaded` gates the decision so the full bot does not flash
+before history arrives. The open/closed choice is per page load, not persisted.
 
 Local FAQ messages and Agni rows share one timeline sorted by time, so a bot
 answer lands below the operator reply that arrived before it and above the one

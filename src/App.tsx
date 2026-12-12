@@ -20,6 +20,7 @@ import {
 
 export default function App() {
   const [brand] = useState<BrandKey>(() => detectBrand());
+  const [faqOpen, setFaqOpen] = useState(false);
   const client = useMemo(() => createClient(brand), [brand]);
   const identity = useMemo(() => resolveIdentity(brand), [brand]);
   const title = BRAND_APK_NAME[brand];
@@ -59,6 +60,9 @@ export default function App() {
   }, [brand]);
 
   const chat = useChat(client, brand, identity, title);
+  /** The chip only exists once there is real history to keep out of the way. */
+  const showFaqChip =
+    chat.started && chat.historyLoaded && chat.messages.length > 0;
   const sendMessage = chat.send;
   useLinkInterceptor();
 
@@ -105,6 +109,8 @@ export default function App() {
       <Thread
         client={client}
         chat={chat}
+        faqOpen={faqOpen}
+        onFaqInteract={() => setFaqOpen(true)}
         greeting={CHAT_COPY.greeting}
         intro={CHAT_COPY.intro}
         retryLabel={CHAT_COPY.retry}
@@ -129,6 +135,11 @@ export default function App() {
         busy={chat.uploading || chat.sending}
         hidden={!chat.started}
         quickReplies={quickReplies}
+        faq={{
+          visible: showFaqChip,
+          open: faqOpen,
+          onToggle: () => setFaqOpen((value) => !value),
+        }}
         onSend={chat.send}
         onAttach={chat.attach}
         onTyping={chat.typing}

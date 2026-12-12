@@ -26,8 +26,7 @@ export const FAQ_COPY = {
   empty:
     "Semua pertanyaan di sesi ini sudah dijawab. Tekan tombol di bawah untuk melihat pertanyaan lain.",
   refresh: "Tanya pertanyaan lain",
-  toggleClosed: "Jawaban cepat untuk kendala umum",
-  toggleOpen: "Sembunyikan jawaban cepat",
+  chip: "FAQ Bot",
 } as const;
 
 export const FAQ_ENTRIES: readonly FaqEntry[] = [

@@ -282,12 +282,18 @@ function RowView({
 export function Thread({
   client,
   chat,
+  faqOpen,
+  onFaqInteract,
   greeting,
   intro,
   retryLabel,
 }: {
   client: AgniClient;
   chat: Chat;
+  /** True while the FAQ chip above the composer has the full bot open. */
+  faqOpen: boolean;
+  /** A tap inside the bot keeps it open once a real conversation starts. */
+  onFaqInteract(): void;
   greeting: string;
   intro: string;
   retryLabel: string;
@@ -295,16 +301,10 @@ export function Thread({
   const scroller = useRef<HTMLElement | null>(null);
   const pinned = useRef(true);
   const faq = useFaqThread();
-  /** Explicitly opened on a thread that already has history. */
-  const [faqExpanded, setFaqExpanded] = useState(false);
-  /** Keep the full bot visible after the first tap, even if chat starts. */
-  const [faqEngaged, setFaqEngaged] = useState(false);
 
   const hasHistory = chat.messages.length > 0;
-  /** Full bot only while the transcript is empty, or after opening/using it. */
-  const faqVisible =
-    chat.historyLoaded && (!hasHistory || faqExpanded || faqEngaged);
-  const showFaqToggle = chat.started && chat.historyLoaded && hasHistory;
+  /** Full bot only while the transcript is empty, or after the chip is open. */
+  const faqVisible = chat.historyLoaded && (!hasHistory || faqOpen);
 
   const rows = useMemo(
     () =>
@@ -335,19 +335,13 @@ export function Thread({
   }, [rows.length, lastKey]);
 
   const askFaq = (entry: FaqEntry) => {
-    setFaqEngaged(true);
+    onFaqInteract();
     faq.ask(entry);
   };
 
   const refreshFaq = () => {
-    setFaqEngaged(true);
+    onFaqInteract();
     faq.refresh();
-  };
-
-  const toggleFaq = () => {
-    const open = faqExpanded || faqEngaged;
-    setFaqExpanded(!open);
-    setFaqEngaged(false);
   };
 
   return (
@@ -386,36 +380,6 @@ export function Thread({
           onFaqRefresh={refreshFaq}
         />
       ))}
-
-      {showFaqToggle && (
-        <div className="faq-collapse">
-          <button
-            type="button"
-            className="faq-toggle"
-            aria-expanded={faqVisible}
-            onClick={toggleFaq}
-          >
-            <span className="faq-toggle-mark" aria-hidden="true">
-              <svg viewBox="0 0 24 24">
-                <path d="M12 2a1 1 0 0 1 1 1v1h2.6A4.4 4.4 0 0 1 20 8.4v7.2a4.4 4.4 0 0 1-4.4 4.4H8.4A4.4 4.4 0 0 1 4 15.6V8.4A4.4 4.4 0 0 1 8.4 4H11V3a1 1 0 0 1 1-1ZM9 10a1.4 1.4 0 1 0 0 2.8A1.4 1.4 0 0 0 9 10Zm6 0a1.4 1.4 0 1 0 0 2.8A1.4 1.4 0 0 0 15 10Zm-6.6 5.2a.9.9 0 0 0 0 1.8h7.2a.9.9 0 0 0 0-1.8H8.4Z" />
-              </svg>
-            </span>
-            <span className="faq-toggle-text">
-              <strong>{FAQ_COPY.title}</strong>
-              <small>
-                {faqVisible ? FAQ_COPY.toggleOpen : FAQ_COPY.toggleClosed}
-              </small>
-            </span>
-            <svg
-              className="faq-toggle-chevron"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-            >
-              <path d="M6 9l6 6 6-6" />
-            </svg>
-          </button>
-        </div>
-      )}
     </main>
   );
 }

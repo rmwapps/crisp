@@ -596,6 +596,18 @@ body {
     cursor: default;
 }
 
+/* The FAQ control is the same chip as the canned replies, first in the row and
+   toggled on while the full bot is open. It survives typing. */
+.quick-chip.faq-chip {
+    border-color: color-mix(in srgb, var(--accent) 38%, var(--line));
+    color: var(--accent);
+}
+
+.quick-chip.faq-chip.on {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+}
+
 /* The five transactions, as buttons: a scroll list keeps the composer in view. */
 .quick-list {
     border: 1px solid var(--line);
@@ -715,87 +727,6 @@ body {
     text-underline-offset: 2px;
     white-space: normal;
     cursor: pointer;
-}
-
-/* A thread with history gets one slim line instead of the bot's transcript.
-   Opening it puts the full FAQ back into the same timeline. */
-.faq-collapse {
-    margin-top: 10px;
-    flex: none;
-}
-
-.faq-toggle {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    width: 100%;
-    padding: 8px 10px;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    background: var(--surface);
-    color: var(--muted);
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-}
-
-.faq-toggle:hover {
-    border-color: var(--accent-bright);
-}
-
-.faq-toggle-mark {
-    display: grid;
-    place-items: center;
-    width: 26px;
-    height: 26px;
-    flex: none;
-    border-radius: 8px;
-    background: color-mix(in srgb, var(--accent) 10%, var(--surface));
-    color: var(--accent);
-}
-
-.faq-toggle-mark svg {
-    width: 15px;
-    height: 15px;
-    fill: currentColor;
-}
-
-.faq-toggle-text {
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-    min-width: 0;
-}
-
-.faq-toggle-text strong {
-    color: var(--ink);
-    font-size: 12.5px;
-    font-weight: 600;
-}
-
-.faq-toggle-text small {
-    color: var(--muted);
-    font-size: 11px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.faq-toggle-chevron {
-    width: 16px;
-    height: 16px;
-    flex: none;
-    margin-left: auto;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    transition: transform 0.15s ease;
-}
-
-.faq-toggle[aria-expanded="true"] .faq-toggle-chevron {
-    transform: rotate(180deg);
 }
 
 [hidden] {

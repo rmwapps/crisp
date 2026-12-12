@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { QuickReplies, type QuickReplyConfig } from "./QuickReplies";
+import {
+  QuickReplies,
+  type QuickReplyConfig,
+  type QuickReplyFaq,
+} from "./QuickReplies";
 
 /**
  * A phone sends with the button, never with the return key: the on-screen
@@ -20,6 +24,7 @@ export function Composer({
   busy,
   hidden,
   quickReplies,
+  faq,
   onSend,
   onAttach,
   onTyping,
@@ -31,6 +36,8 @@ export function Composer({
   hidden: boolean;
   /** Canned replies above the field; omitted when they should not show. */
   quickReplies?: QuickReplyConfig;
+  /** The compact `FAQ Bot` button once the thread has history. */
+  faq?: QuickReplyFaq;
   onSend(text: string): Promise<boolean>;
   onAttach(files: File[], text: string): Promise<boolean>;
   onTyping(text: string): void;
@@ -108,6 +115,7 @@ export function Composer({
       {quickReplies && (
         <QuickReplies
           config={quickReplies}
+          faq={faq}
           hideChips={draft.trim().length > 0}
           disabled={busy}
           onInsert={insert}
