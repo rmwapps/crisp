@@ -380,6 +380,19 @@ export function Thread({
           onFaqRefresh={refreshFaq}
         />
       ))}
+
+      {chat.started && faqVisible && faq.typing && (
+        <div className="row in" role="status" aria-label={FAQ_COPY.typing}>
+          <div className="stack">
+            <p className="who">{FAQ_COPY.title}</p>
+            <div className="bubble faq-typing" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

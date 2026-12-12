@@ -27,6 +27,7 @@ export const FAQ_COPY = {
     "Semua pertanyaan di sesi ini sudah dijawab. Tekan tombol di bawah untuk melihat pertanyaan lain.",
   refresh: "Tanya pertanyaan lain",
   chip: "FAQ Bot",
+  typing: "FAQ Bot sedang mengetik…",
 } as const;
 
 export const FAQ_ENTRIES: readonly FaqEntry[] = [
@@ -94,12 +95,12 @@ export const FAQ_ENTRIES: readonly FaqEntry[] = [
   {
     question: "Apa saya dapat mengganti nomor HP saya?",
     answer:
-      'Untuk mengganti nomor HP yang terdaftar, ketik permintaan kakak di menu Bantuan: "Ganti nomor utama menjadi [nomor baru]" (contoh: Ganti nomor utama menjadi 085273440022). Atau hubungi WhatsApp +62852-7444-4440 / Telepon +62852-7444-4440.',
+      'Untuk mengganti nomor HP yang terdaftar, ketik permintaan kakak di menu Bantuan: "Ganti nomor utama menjadi [nomor baru]" (contoh: Ganti nomor utama menjadi 085273440022).',
   },
   {
     question: "Saya sudah transfer, tapi kenapa stok saya tidak bertambah?",
     answer:
-      'Jika kakak sudah transfer sesuai dengan prosedur "Penambahan Stok", maka cukup tunggu 5-15 menit (maksimal), stok kk akan bertambah dengan sendirinya. Namun:\n1. Jika kakak transfer tidak sesuai balasan/menyertakan angka unik di nilai transfer, maka sistem tidak bisa memproses otomatis, silakan konfirmasi manual via menu BANTUAN.\n2. Jika kakak transfer via mesin EDC, prosesnya dimanualkan. Sehubungan ada isu Reversal stok ditarik kembali oleh oknum agen EDC dan jika transfer via mesin EDC proses +24 jam karena ada verifikasi data.\n3. Untuk emergency silakan hubungi kami di menu Bantuan, WhatsApp +62852-7444-4440, atau Telepon +62852-7444-4440.',
+      'Jika kakak sudah transfer sesuai dengan prosedur "Penambahan Stok", maka cukup tunggu 5-15 menit (maksimal), stok kk akan bertambah dengan sendirinya. Namun:\n1. Jika kakak transfer tidak sesuai balasan/menyertakan angka unik di nilai transfer, maka sistem tidak bisa memproses otomatis, silakan konfirmasi manual via menu BANTUAN.\n2. Jika kakak transfer via mesin EDC, prosesnya dimanualkan. Sehubungan ada isu Reversal stok ditarik kembali oleh oknum agen EDC dan jika transfer via mesin EDC proses +24 jam karena ada verifikasi data.\n3. Untuk emergency silakan hubungi kami di menu Bantuan.',
   },
   {
     question:

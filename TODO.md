@@ -41,6 +41,12 @@ question as an outgoing bubble and the answer as an incoming bubble, then offers
 the remaining questions plus `Tanya pertanyaan lain`, which loads five questions
 that were not in the previous batch.
 
+Tapping a question drops the current prompt, appends the question, shows the
+typing dots for `REPLY_MS` (900 ms in `useFaqThread`), then appends the answer
+and the next question menu together. The chip above the composer can still
+collapse the bot mid-typing; the timer finishes and the answer is there when it
+is reopened.
+
 On an empty transcript the bot is shown in full. When the first history load
 finds messages, the bot hides behind a small `FAQ Bot` chip in the quick-reply
 row above the composer; tapping it puts the full bot back into the same

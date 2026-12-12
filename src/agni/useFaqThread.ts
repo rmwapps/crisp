@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   FAQ_BATCH_SIZE,
   FAQ_COPY,
@@ -26,6 +26,8 @@ export interface FaqMessage {
 
 export interface FaqThread {
   messages: FaqMessage[];
+  /** True between tapping a question and the answer landing. */
+  typing: boolean;
   ask(entry: FaqEntry): void;
   refresh(): void;
 }
@@ -35,6 +37,9 @@ interface State {
   asked: string[];
   messages: FaqMessage[];
 }
+
+/** Long enough to read as a reply, short enough to stay snappy. */
+const REPLY_MS = 900;
 
 /** Monotonic local clock: two taps in one millisecond still keep their order. */
 export function useFaqThread(): FaqThread {
@@ -57,8 +62,18 @@ export function useFaqThread(): FaqThread {
       ],
     };
   });
+  const [typing, setTyping] = useState(false);
   const nextId = useRef(2);
   const clock = useRef(Date.now());
+  const busy = useRef(false);
+  const replyTimer = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (replyTimer.current !== null) window.clearTimeout(replyTimer.current);
+    },
+    [],
+  );
 
   const stamp = () => {
     clock.current = Math.max(Date.now(), clock.current + 1);
@@ -71,26 +86,14 @@ export function useFaqThread(): FaqThread {
   };
 
   const ask = useCallback((entry: FaqEntry) => {
+    if (busy.current) return;
+    busy.current = true;
+
     const questionAt = stamp();
-    const answerAt = questionAt + 1;
-    const menuAt = answerAt + 1;
-    clock.current = menuAt;
-
     const questionId = makeId();
-    const answerId = makeId();
-    const menuId = makeId();
 
+    // Send first: the question bubble and the typing dots land together.
     setState((current) => {
-      // A double tap before the menu disappears must not answer twice.
-      if (current.asked.includes(entry.question)) return current;
-
-      const asked = [...current.asked, entry.question];
-      const remaining = current.batch.filter(
-        (item) => !asked.includes(item.question),
-      );
-
-      // The previous prompt has served its purpose: drop it, keep the greeting
-      // and every Q&A already in the transcript.
       const messages = current.messages.filter((message) => !message.menu);
       messages.push({
         id: questionId,
@@ -98,26 +101,55 @@ export function useFaqThread(): FaqThread {
         body: entry.question,
         at: questionAt,
       });
-      messages.push({
-        id: answerId,
-        out: false,
-        body: entry.answer,
-        at: answerAt,
-      });
-      messages.push({
-        id: menuId,
-        out: false,
-        body: remaining.length > 0 ? FAQ_COPY.menuMore : FAQ_COPY.empty,
-        at: menuAt,
-        menu: true,
-        options: remaining.length > 0 ? remaining : undefined,
+      return {
+        batch: current.batch,
+        asked: current.asked.includes(entry.question)
+          ? current.asked
+          : [...current.asked, entry.question],
+        messages,
+      };
+    });
+    setTyping(true);
+
+    replyTimer.current = window.setTimeout(() => {
+      const answerAt = stamp();
+      const menuAt = answerAt + 1;
+      clock.current = menuAt;
+      const answerId = makeId();
+      const menuId = makeId();
+
+      setState((current) => {
+        const remaining = current.batch.filter(
+          (item) => !current.asked.includes(item.question),
+        );
+        const messages = [
+          ...current.messages,
+          {
+            id: answerId,
+            out: false,
+            body: entry.answer,
+            at: answerAt,
+          },
+        ];
+        messages.push({
+          id: menuId,
+          out: false,
+          body: remaining.length > 0 ? FAQ_COPY.menuMore : FAQ_COPY.empty,
+          at: menuAt,
+          menu: true,
+          options: remaining.length > 0 ? remaining : undefined,
+        });
+        return { ...current, messages };
       });
 
-      return { batch: current.batch, asked, messages };
-    });
+      setTyping(false);
+      busy.current = false;
+      replyTimer.current = null;
+    }, REPLY_MS);
   }, []);
 
   const refresh = useCallback(() => {
+    if (busy.current) return;
     const at = stamp();
     const menuId = makeId();
 
@@ -139,5 +171,5 @@ export function useFaqThread(): FaqThread {
     });
   }, []);
 
-  return { messages: state.messages, ask, refresh };
+  return { messages: state.messages, typing, ask, refresh };
 }

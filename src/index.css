@@ -729,6 +729,51 @@ body {
     cursor: pointer;
 }
 
+/* Three dots between the visitor's question and the answer: the pause that
+   makes the bot read as a reply instead of an instant re-render. */
+.bubble.faq-typing {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 12px 14px;
+}
+
+.faq-typing i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--muted);
+    animation: faq-dot 1s infinite ease-in-out;
+}
+
+.faq-typing i:nth-child(2) {
+    animation-delay: 0.15s;
+}
+
+.faq-typing i:nth-child(3) {
+    animation-delay: 0.3s;
+}
+
+@keyframes faq-dot {
+    0%,
+    60%,
+    100% {
+        opacity: 0.35;
+        transform: translateY(0);
+    }
+    30% {
+        opacity: 1;
+        transform: translateY(-3px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .faq-typing i {
+        animation: none;
+        opacity: 0.6;
+    }
+}
+
 [hidden] {
     display: none !important;
 }
