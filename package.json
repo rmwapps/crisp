@@ -8,6 +8,7 @@
     "build": "bun run build:middleware && tsc -b && vite build",
     "build:middleware": "bun scripts/build-middleware.mjs",
     "lint": "oxlint",
+    "test": "node --test smoke/markdown.test.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

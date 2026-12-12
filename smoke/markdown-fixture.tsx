@@ -24,9 +24,9 @@ const messages: AgniMessage[] = [
     author: { name: "Rina" },
     created_at: at(9),
     body: [
-      "Halo! Ini contoh **bold**, _italic_, ++underline++, ~~strike~~, dan `inline code`.",
+      "Halo! **bold**, *italic*, ***bold italic***, ~~strike~~, dan `inline code`.",
       "",
-      "Link: [dokumentasi](https://example.com/docs) dan bare https://example.com",
+      "Link: [dokumentasi](https://example.com/docs) dan https://example.com",
     ].join("\n"),
   },
   {
@@ -34,20 +34,45 @@ const messages: AgniMessage[] = [
     author_kind: "agent",
     author: { name: "Rina" },
     created_at: at(8),
-    body: `Gambar markdown (remote):\n\n![Danau di pegunungan](${remote})`,
+    body: [
+      "### Cara cek saldo",
+      "",
+      "1. Buka aplikasi",
+      "2. Pilih menu **Saldo**",
+      "3. Saldo tampil di atas",
+      "",
+      "> Saldo diperbarui tiap 5 menit.",
+    ].join("\n"),
   },
   {
     id: "m3",
     author_kind: "customer",
     created_at: at(7),
-    body: `Siap, ini **dari sisi** ++pelanggan++.\n\n![Logo lokal](${local})`,
+    body: [
+      "Siap, ini *dari sisi* **pelanggan**.",
+      "",
+      `![Logo lokal](${local})`,
+    ].join("\n"),
   },
   {
     id: "m4",
     author_kind: "agent",
     author: { name: "Rina" },
     created_at: at(6),
-    body: `Contoh kode:\n\n\`\`\`js\nconst total = items.reduce((a, b) => a + b.harga, 0);\nconsole.log(total);\n\`\`\`\n\nGambar tanpa alt: ![x](${local})`,
+    body: [
+      "Contoh kode:",
+      "",
+      "```js",
+      "const total = items.reduce((a, b) => a + b.harga, 0);",
+      "```",
+      "",
+      "---",
+      "",
+      "- \\*literal\\* tetap literal",
+      "- 5 * 2 * 3 tidak jadi bold",
+      "",
+      `![Danau di pegunungan](${remote})`,
+    ].join("\n"),
   },
 ];
 
@@ -74,7 +99,15 @@ const chat: Chat = {
   dismissError: () => {},
 };
 
-createRoot(document.getElementById("root")!).render(
+// The app pins html/body/#root to 100% so the thread scrolls under the
+// composer. Here the transcript must grow instead, or the screenshot would
+// clip whatever fell below the fold. Inline styles beat the imported sheet.
+document.documentElement.style.height = "auto";
+document.body.style.height = "auto";
+const rootElement = document.getElementById("root")!;
+rootElement.style.height = "auto";
+
+createRoot(rootElement).render(
   <div className="smoke-shell">
     <Thread
       client={client}

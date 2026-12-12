@@ -1,4 +1,4 @@
-/** The Agni markdown dialect, loaded from /markdown.js (vendored from the server). */
+/** The shared CommonMark/GFM renderer, loaded from /markdown.js. */
 
 interface AgniMarkdownGlobal {
   toHTML(text: string): string;
@@ -21,9 +21,10 @@ function escapeHTML(text: string): string {
 }
 
 /**
- * Fenced code, `inline code`, *bold*, _italic_, ~~strike~~, links and images.
- * Nothing here interprets raw HTML — the renderer escapes first, so a message
- * can never inject markup into the host page.
+ * CommonMark/GFM: headings, lists, quotes, rules, fenced code, `code`, bold,
+ * italic, strike, links and images. Nothing here interprets raw HTML — the
+ * renderer escapes first, so a message can never inject markup into the host
+ * page.
  */
 export function renderMarkdown(text: string): string {
   const markdown = window.AgniMarkdown;

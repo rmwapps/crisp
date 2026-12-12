@@ -6,12 +6,12 @@
     <title>Markdown bubble smoke test</title>
     <script src="/markdown.js"></script>
     <style>
-      html, body, #root { height: 100%; margin: 0; }
-      body { background: var(--bg); }
+      /* The fixture drops the 100%-height chain in JS, so the transcript grows
+         and the CDP clip captures all of it in one shot. */
+      body { margin: 0; background: var(--bg); }
       .smoke-shell {
         display: flex;
         flex-direction: column;
-        height: 100%;
         padding: 12px 14px 20px;
       }
       .smoke-shell .thread {

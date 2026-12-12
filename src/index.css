@@ -346,15 +346,86 @@ body {
     background: #ffffff2b;
 }
 
-.bubble u {
-    text-decoration-thickness: 1px;
-    text-underline-offset: 2px;
-}
-
 .bubble .msg-link {
     color: inherit;
     text-decoration: underline;
     text-underline-offset: 2px;
+}
+
+/* Block-level markdown. The bubble is `pre-wrap`, so these elements only
+   supply the typography a chat transcript does not get from paragraphs. */
+
+.bubble .msg-h {
+    margin: 5px 0 2px;
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.bubble .msg-h:first-child {
+    margin-top: 0;
+}
+
+.bubble .msg-h1 {
+    font-size: 19px;
+}
+
+.bubble .msg-h2 {
+    font-size: 17px;
+}
+
+.bubble .msg-h3 {
+    font-size: 15.5px;
+}
+
+.bubble .msg-h4 {
+    font-size: 14.5px;
+}
+
+.bubble .msg-h5 {
+    font-size: 13.5px;
+}
+
+.bubble .msg-h6 {
+    font-size: 12.5px;
+    opacity: 0.75;
+}
+
+/* Tailwind's preflight strips list markers, so state them back explicitly. */
+.bubble ul.msg-list {
+    list-style: disc outside;
+}
+
+.bubble ol.msg-list {
+    list-style: decimal outside;
+}
+
+.bubble .msg-list {
+    margin: 4px 0;
+    padding-left: 20px;
+}
+
+.bubble .msg-list li {
+    margin: 2px 0;
+}
+
+.bubble .msg-quote {
+    margin: 4px 0;
+    padding: 1px 0 1px 9px;
+    border-left: 2px solid #18181b26;
+}
+
+.row.out .bubble .msg-quote {
+    border-left-color: #ffffff59;
+}
+
+.bubble .msg-hr {
+    margin: 7px 0;
+    border: 0;
+    border-top: 1px solid #18181b1f;
+}
+
+.row.out .bubble .msg-hr {
+    border-top-color: #ffffff40;
 }
 
 /* ── Error bar ──────────────────────────────────── */

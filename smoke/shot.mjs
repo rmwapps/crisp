@@ -13,7 +13,7 @@ const CHROME =
 const URL = "http://localhost:5199/smoke/markdown.html";
 const OUT = "smoke/markdown-smoke.png";
 const WIDTH = 390;
-const HEIGHT = 1250;
+const HEIGHT = 900;
 const DPR = 3;
 
 const chrome = spawn(
@@ -126,10 +126,12 @@ const probe = await send("Runtime.evaluate", {
           isMono: /mono|Menlo|Consolas|Courier|Mono/.test(cs.fontFamily),
         };
       }),
-      underline: (() => {
-        const u = document.querySelector(".bubble u");
-        return u ? { text: u.textContent, line: getComputedStyle(u).textDecorationLine } : null;
-      })(),
+      blocks: {
+        headings: [...document.querySelectorAll(".bubble .msg-h")].map((el) => el.className),
+        listItems: document.querySelectorAll(".bubble .msg-list li").length,
+        quote: document.querySelector(".bubble .msg-quote")?.textContent ?? null,
+        rule: document.querySelectorAll(".bubble .msg-hr").length,
+      },
       threadScroll: thread ? [thread.scrollHeight, thread.clientHeight] : null,
     };
   })()`,
@@ -137,9 +139,20 @@ const probe = await send("Runtime.evaluate", {
 
 console.log(JSON.stringify(probe.result.value, null, 1));
 
-const shot = await send("Page.captureScreenshot", { format: "png" });
+const metrics = await send("Page.getLayoutMetrics");
+const pageHeight = await send("Runtime.evaluate", {
+  returnByValue: true,
+  expression: "document.documentElement.scrollHeight",
+});
+const width = Math.min(metrics.cssContentSize.width, WIDTH);
+const height = Math.max(metrics.cssContentSize.height, pageHeight.result.value);
+const shot = await send("Page.captureScreenshot", {
+  format: "png",
+  captureBeyondViewport: true,
+  clip: { x: 0, y: 0, width, height, scale: 1 },
+});
 writeFileSync(OUT, Buffer.from(shot.data, "base64"));
-console.log(`wrote ${OUT} (${WIDTH}x${HEIGHT} css @${DPR}x)`);
+console.log(`wrote ${OUT} (${width}x${height} css @${DPR}x)`);
 
 ws.close();
 chrome.kill();
