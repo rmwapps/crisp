@@ -29,6 +29,24 @@ token → code from the token, bearer key stays server-side). Upstream is
 is the transaction picker; without one there is nothing the endpoint could
 resolve, so the chip is `Bantu cek transaksi` and only fills plain copy.
 
+## FAQ Bot
+
+**Status:** implemented — `src/faq.ts` (content + random picker),
+`src/agni/useFaqThread.ts` (bot state), rendered inside `Thread` with the
+question-button styles in `src/index.css`.
+
+A mini bot account that is part of the transcript, not a sheet. It selects five
+random entries from `FAQ_ENTRIES` (34 unique questions); tapping one appends the
+question as an outgoing bubble and the answer as an incoming bubble, then offers
+the remaining questions plus `Tanya pertanyaan lain`, which loads five questions
+that were not in the previous batch.
+
+Local FAQ messages and Agni rows share one timeline sorted by time, so a bot
+answer lands below the operator reply that arrived before it and above the one
+that arrives after. The bot is local-only on purpose: no FAQ tap reaches Agni,
+so the desk does not receive self-serve questions. To add a question or change
+copy, edit `FAQ_ENTRIES`; the batch size lives in `FAQ_BATCH_SIZE`.
+
 ## Reseller profile in `custom_data`
 
 **Status:** implemented — `middleware.ts` (`GET /api/reseller`),

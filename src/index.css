@@ -663,6 +663,60 @@ body {
     color: var(--muted);
 }
 
+/* ── FAQ Bot in the thread ─────────────────────── */
+
+/* The bot is a participant, not a sheet: its prompt is a normal incoming
+   bubble and the question buttons hang off that bubble, WhatsApp/Telegram
+   style. Nothing it says is posted to the support desk. */
+
+.row .stack.faq-stack {
+    width: min(92%, 560px);
+}
+
+.bubble .faq-options {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 9px;
+}
+
+.bubble .faq-options button {
+    width: 100%;
+    padding: 9px 11px;
+    border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--line));
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: 12.5px;
+    line-height: 1.4;
+    text-align: left;
+    white-space: normal;
+    cursor: pointer;
+}
+
+.bubble .faq-options button:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+}
+
+.bubble .faq-more {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--accent);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    white-space: normal;
+    cursor: pointer;
+}
+
 [hidden] {
     display: none !important;
 }
