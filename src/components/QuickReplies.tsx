@@ -119,9 +119,9 @@ export function QuickReplies({
       };
   const busy = canLookup && picker === "loading";
 
-  const showFaqChip = faq?.visible === true;
   const showQuickChips = !hideChips;
-  /** The FAQ control survives typing; the canned replies do not. */
+  /** Typing hides the whole row, so the FAQ control gives way with it. */
+  const showFaqChip = showQuickChips && faq?.visible === true;
   const showChips = showQuickChips || showFaqChip;
   if (!showChips && !notice && picker === "closed") return null;
 

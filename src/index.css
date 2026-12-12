@@ -559,7 +559,8 @@ body {
 }
 
 /* The FAQ chip sits outside the scrolling canned replies: it stays in reach
-   however far the visitor has scrolled the other chips to the right. */
+   however far the visitor has scrolled the other chips to the right. Typing
+   hides it together with the canned replies. */
 .quick-row {
     display: flex;
     align-items: center;
@@ -608,7 +609,7 @@ body {
 }
 
 /* The FAQ control is the same chip as the canned replies, first in the row and
-   toggled on while the full bot is open. It survives typing. */
+   toggled on while the full bot is open. Typing hides it with the rest. */
 .quick-chip.faq-chip {
     border-color: color-mix(in srgb, var(--accent) 38%, var(--line));
     color: var(--accent);

@@ -57,15 +57,17 @@ that were not in the previous batch.
 Tapping a question drops the current prompt, appends the question, shows the
 typing dots for `REPLY_MS` (900 ms in `useFaqThread`), then appends the answer
 and the next question menu together. The chip above the composer can still
-collapse the bot mid-typing; the timer finishes and the answer is there when it
-is reopened.
+collapse the bot mid-typing — the timer finishes and the answer is there when it
+is reopened — but, like the canned replies, it is hidden while the draft is
+non-empty; clearing the draft brings it back.
 
 On an empty transcript the bot is shown in full. When the first history load
 finds messages, the bot hides behind a small `FAQ Bot` chip pinned to the left
 of the quick-reply row above the composer; tapping it puts the full bot back
 into the same timeline, tapping again hides it. The chip sits outside the
 scrolling canned replies, so it stays in reach after the visitor scrolls that
-row to the right, and it survives typing. Interacting with the bot keeps it open through
+row to the right, but typing hides it with the rest of the row. Interacting with
+the bot keeps it open through
 the first incoming real message; otherwise that message collapses it to the
 chip. `chat.historyLoaded` gates the decision so the full bot does not flash
 before history arrives. The open/closed choice is per page load, not persisted.
