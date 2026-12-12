@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Markdown bubble smoke test</title>
+    <script src="/markdown.js"></script>
+    <style>
+      html, body, #root { height: 100%; margin: 0; }
+      body { background: var(--bg); }
+      .smoke-shell {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        padding: 12px 14px 20px;
+      }
+      .smoke-shell .thread {
+        padding-top: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/smoke/markdown-fixture.tsx"></script>
+  </body>
+</html>

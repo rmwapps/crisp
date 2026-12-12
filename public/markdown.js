@@ -6,6 +6,10 @@
  * ![alt](https://…) and bare links. Nothing here interprets raw HTML — the text
  * is escaped first, so a message can never inject markup into a host page.
  *
+ * Local to the widget: `++underline++`. It is additive on purpose, because `__x__`
+ * already means bold here and turning it into underline would silently restyle
+ * every message that already uses it.
+ *
  *   AgniMarkdown.toHTML('*hi*')      -> '<strong>hi</strong>'
  *   AgniMarkdown.toFragment('*hi*')  -> DocumentFragment
  */
@@ -26,7 +30,7 @@
 	}
 
 	var INLINE =
-		/(`[^`\n]+`)|(\*\*[^*\n]+\*\*)|(__[^_\n]+__)|(~~[^~\n]+~~)|(!\[[^\]\n]*\]\(https?:\/\/[^\s)]+\))|(\[[^\]\n]+\]\(https?:\/\/[^\s)]+\))|(\*[^*\n]+\*)|((?<![A-Za-z0-9])_[^_\n]+_(?![A-Za-z0-9]))|(https?:\/\/[^\s<>()"]+)/g;
+		/(`[^`\n]+`)|(\*\*[^*\n]+\*\*)|(__[^_\n]+__)|(~~[^~\n]+~~)|(\+\+[^+\n]+\+\+)|(!\[[^\]\n]*\]\(https?:\/\/[^\s)]+\))|(\[[^\]\n]+\]\(https?:\/\/[^\s)]+\))|(\*[^*\n]+\*)|((?<![A-Za-z0-9])_[^_\n]+_(?![A-Za-z0-9]))|(https?:\/\/[^\s<>()"]+)/g;
 
 	function inlineHTML(text, depth) {
 		var out = '';
@@ -82,6 +86,8 @@
 				out += '<strong>' + inlineHTML(token.slice(2, -2), depth + 1) + '</strong>';
 			} else if (token.indexOf('~~') === 0) {
 				out += '<s>' + inlineHTML(token.slice(2, -2), depth + 1) + '</s>';
+			} else if (token.indexOf('++') === 0) {
+				out += '<u>' + inlineHTML(token.slice(2, -2), depth + 1) + '</u>';
 			} else if (token.charAt(0) === '*') {
 				out += '<strong>' + inlineHTML(token.slice(1, -1), depth + 1) + '</strong>';
 			} else {

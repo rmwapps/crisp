@@ -295,17 +295,22 @@ body {
 
 /* ── Markdown inside a bubble ───────────────────── */
 
+/* A markdown image is a replaced element, so its fixed cap becomes the
+   bubble's min-content width and a flex item cannot shrink below it: a 320px
+   image pushed outgoing bubbles past the screen edge on a 390px phone. The
+   `60vw` term stays under the stack's own `80%` cap on every viewport, so the
+   cap is definite (no percentage against an indefinite box) and still fits. */
 .bubble .msg-image-link {
     display: block;
-    max-width: 320px;
+    max-width: min(320px, 60vw);
 }
 
 .bubble .msg-image {
     display: block;
     width: auto;
     height: auto;
-    /* Capped by a fixed length for the same reason as .file-image. */
-    max-width: 320px;
+    /* Capped by a definite length for the same reason as .file-image. */
+    max-width: min(320px, 60vw);
     max-height: 240px;
     border-radius: 8px;
     object-fit: contain;
@@ -317,20 +322,33 @@ body {
     border-radius: 8px;
     background: #27272a;
     color: #f4f4f5;
+    /* Stated, not inherited from the UA sheet or Tailwind's preflight: the
+       code block must read as monospace even if that reset ever moves. */
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
     font-size: 11.5px;
     overflow-x: auto;
     white-space: pre;
+    /* Same definite cap as a markdown image: a long `pre` line is a
+       min-content floor the bubble cannot shrink under, which used to push
+       the whole bubble past the screen edge. The tail scrolls instead. */
+    max-width: min(320px, 60vw);
 }
 
 .bubble .msg-inline-code {
     padding: 0 3px;
     border-radius: 4px;
     background: #1c191714;
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
     font-size: 12px;
 }
 
 .row.out .bubble .msg-inline-code {
     background: #ffffff2b;
+}
+
+.bubble u {
+    text-decoration-thickness: 1px;
+    text-underline-offset: 2px;
 }
 
 .bubble .msg-link {
