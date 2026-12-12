@@ -94,7 +94,12 @@ export function useChat(
   useEffect(() => {
     let cancelled = false;
     const notifier = createNotifier(client.apiOrigin());
-    const seen = new Set<string>();
+    /**
+     * Every message on screen, by id, with the timestamp the desk gave it. The
+     * timestamp is what lets the poll below tell "withdrawn" from "not in this
+     * slice" without asking the desk again.
+     */
+    const seen = new Map<string, string>();
     let socket: WebSocket | null = null;
     let pollTimer: number | null = null;
     let reconnectTimer: number | null = null;
@@ -130,7 +135,7 @@ export function useChat(
 
     function mergeMessage(message: AgniMessage | null, quiet: boolean) {
       if (!message || !message.id || seen.has(message.id)) return;
-      seen.add(message.id);
+      seen.set(message.id, message.created_at);
       setMessages((prev) => [...prev, message]);
 
       if (message.author_kind === "customer") return;
@@ -172,8 +177,36 @@ export function useChat(
     }
 
     async function loadMessages(quiet = false) {
-      const rows = await client.messages(100);
-      for (const row of rows) mergeMessage(row, quiet);
+      /**
+       * A tick cannot see a `message.deleted` frame, so the answer is the truth: a
+       * message the desk no longer returns was withdrawn while the socket was
+       * down. Two guards keep that from deleting a message that is merely out of
+       * sight — the page is the oldest slice of the thread, so a message newer
+       * than its last row is below the cut rather than gone, and only ids held
+       * before the request are candidates, because a message the socket delivers
+       * meanwhile is newer than the answer.
+       */
+      const held = new Set(seen.keys());
+      const page = await client.messages(100);
+      const live = new Set(page.data.map((row) => row.id));
+      const newest =
+        page.data.length > 0
+          ? Date.parse(page.data[page.data.length - 1].created_at)
+          : 0;
+      const whole = page.data.length >= page.total;
+
+      const gone = new Set<string>();
+      for (const id of held) {
+        if (live.has(id)) continue;
+        const at = Date.parse(seen.get(id) ?? "");
+        if (whole || (!Number.isNaN(at) && at <= newest)) gone.add(id);
+      }
+      if (gone.size > 0) {
+        setMessages((prev) => prev.filter((message) => !gone.has(message.id)));
+        for (const id of gone) seen.delete(id);
+      }
+
+      for (const row of page.data) mergeMessage(row, quiet);
     }
 
     function stopPolling() {

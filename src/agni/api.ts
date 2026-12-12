@@ -20,6 +20,18 @@ export interface AgniMessage {
   attachments?: AgniAttachment[] | null;
 }
 
+/**
+ * One page of the transcript, oldest first.
+ *
+ * `total` is how much the desk still holds before `limit` cuts the page, which
+ * is what tells a reader whether the page it got is the whole thread or only the
+ * oldest of it.
+ */
+export interface AgniMessagePage {
+  data: AgniMessage[];
+  total: number;
+}
+
 /** The operator behind a reply: what the header shows instead of a logo. */
 export interface AgniAgent {
   id?: string | null;
@@ -130,7 +142,7 @@ export interface AgniClient {
   site(): Promise<AgniSite | null>;
   resume(): Promise<AgniSession | null>;
   start(input: SessionInput): Promise<AgniSession>;
-  messages(limit?: number): Promise<AgniMessage[]>;
+  messages(limit?: number): Promise<AgniMessagePage>;
   send(body: string, attachmentIds: string[]): Promise<AgniMessage>;
   markRead(): void;
   rate(conversationId: string, score: number): Promise<void>;
@@ -307,9 +319,17 @@ export function createClient(brand: string): AgniClient {
     },
 
     messages(limit = 100) {
-      return request<{ data?: AgniMessage[] }>(
-        `/support/messages?limit=${limit}`,
-      ).then((page) => (page && page.data) || []);
+      return request<{
+        data?: AgniMessage[];
+        page?: { total?: number } | null;
+      }>(`/support/messages?limit=${limit}`).then((page) => {
+        const data = (page && page.data) || [];
+        const total =
+          page && page.page && typeof page.page.total === "number"
+            ? page.page.total
+            : data.length;
+        return { data, total };
+      });
     },
 
     rate(conversationId, score) {
