@@ -13,6 +13,9 @@ const DISMISS_KEY = "outdated-banner-dismissed";
  * links to the new one. It can be dismissed for the session — the next open
  * shows it again — because a warning a visitor cannot get past is a wall.
  *
+ * "Paket" is avoided in the copy: in Indonesian it reads as a data bundle more
+ * readily than as an app package.
+ *
  * The strip publishes its own height as `--outdated-h`, so floats that pin
  * themselves to the top of the viewport (the dev inspector's toggle) can drop
  * below it instead of printing over the copy.
@@ -64,7 +67,7 @@ export function OutdatedBanner({ brand }: { brand: BrandKey }) {
     <aside className="outdated" role="status" ref={ref}>
       <p className="outdated-text">
         <strong>Aplikasi {appName} Anda sudah kedaluwarsa.</strong> Chat tetap
-        bisa dipakai, tapi versi ini tidak lagi diperbarui — pasang paket
+        bisa dipakai, tapi versi ini tidak lagi diperbarui — pasang versi
         terbaru dari{" "}
         <a
           href={PLAY_STORE_SEARCH(appName)}
