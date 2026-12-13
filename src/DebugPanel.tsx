@@ -407,7 +407,7 @@ export default function DebugPanel() {
           if (willOpen && !inspectMode) switchTab("console");
         }}
         style={{ zIndex: Z + 1 }}
-        className="fixed top-4 left-4 w-10 h-10 flex items-center justify-center rounded-full bg-gray-800/80 text-white shadow-lg hover:bg-gray-700 cursor-pointer select-none"
+        className="debug-toggle fixed top-4 left-4 w-10 h-10 flex items-center justify-center rounded-full bg-gray-800/80 text-white shadow-lg hover:bg-gray-700 cursor-pointer select-none"
         title="Toggle inspector"
       >
         {open ? <X size={20} /> : <Bug size={20} />}

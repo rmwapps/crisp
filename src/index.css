@@ -180,6 +180,16 @@ body {
     stroke-linecap: round;
 }
 
+/* The dev inspector pins its toggle to the top-left corner, which the outdated
+   strip now owns. Measured, not guessed: the banner publishes its height as
+   `--outdated-h` (src/OutdatedBanner.tsx). The toggle moves to the header's
+   empty right side rather than onto the warning's copy. */
+body:has(.outdated) .debug-toggle {
+    top: calc(1rem + var(--outdated-h, 0px));
+    left: auto;
+    right: 1rem;
+}
+
 /* ── Thread ─────────────────────────────────────── */
 
 .thread {

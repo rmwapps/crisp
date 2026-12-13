@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BRAND_APK_NAME, type BrandKey } from "./brand";
 
 const PLAY_STORE_SEARCH = (appName: string) =>
@@ -12,9 +12,14 @@ const DISMISS_KEY = "outdated-banner-dismissed";
  * on Agni now and keeps working, so the banner only says the package is old and
  * links to the new one. It can be dismissed for the session — the next open
  * shows it again — because a warning a visitor cannot get past is a wall.
+ *
+ * The strip publishes its own height as `--outdated-h`, so floats that pin
+ * themselves to the top of the viewport (the dev inspector's toggle) can drop
+ * below it instead of printing over the copy.
  */
 export function OutdatedBanner({ brand }: { brand: BrandKey }) {
   const [dismissed, setDismissed] = useState(false);
+  const ref = useRef<HTMLElement>(null);
 
   useEffect(() => {
     try {
@@ -23,6 +28,24 @@ export function OutdatedBanner({ brand }: { brand: BrandKey }) {
       /* Private mode without storage: the banner simply stays. */
     }
   }, []);
+
+  useEffect(() => {
+    const el = ref.current;
+    const root = document.documentElement;
+    if (!el) {
+      root.style.removeProperty("--outdated-h");
+      return;
+    }
+    const publish = () =>
+      root.style.setProperty("--outdated-h", `${el.offsetHeight}px`);
+    publish();
+    const observer = new ResizeObserver(publish);
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--outdated-h");
+    };
+  }, [dismissed]);
 
   if (dismissed) return null;
 
@@ -38,7 +61,7 @@ export function OutdatedBanner({ brand }: { brand: BrandKey }) {
   };
 
   return (
-    <aside className="outdated" role="status">
+    <aside className="outdated" role="status" ref={ref}>
       <p className="outdated-text">
         <strong>Aplikasi {appName} Anda sudah kedaluwarsa.</strong> Chat tetap
         bisa dipakai, tapi versi ini tidak lagi diperbarui — pasang paket
