@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BRAND_APK_NAME, BRAND_PLAY_STORE, type BrandKey } from "./brand";
 
 const DISMISS_KEY = "outdated-banner-dismissed";
@@ -50,7 +50,17 @@ export function OutdatedBanner({ brand }: { brand: BrandKey }) {
   if (dismissed) return null;
 
   const appName = BRAND_APK_NAME[brand];
-  const listing = BRAND_PLAY_STORE[brand];
+  /**
+   * The APK's `newbrowser=ok` marker rides on the href, and the anchor is
+   * marked `data-native-link` so `useLinkInterceptor` leaves it to the browser:
+   * a plain tap then opens a real new tab, which is not something a blocked
+   * popup can take away.
+   */
+  const listing = useMemo(() => {
+    const url = new URL(BRAND_PLAY_STORE[brand]);
+    url.searchParams.set("newbrowser", "ok");
+    return url.toString();
+  }, [brand]);
 
   const dismiss = () => {
     setDismissed(true);
@@ -67,7 +77,12 @@ export function OutdatedBanner({ brand }: { brand: BrandKey }) {
         <strong>Aplikasi {appName} Anda sudah kedaluwarsa.</strong> Chat tetap
         bisa dipakai, tapi versi ini tidak lagi diperbarui — pasang versi
         terbaru dari{" "}
-        <a href={listing} target="_blank" rel="noopener noreferrer">
+        <a
+          href={listing}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-native-link=""
+        >
           Play Store
         </a>
         .

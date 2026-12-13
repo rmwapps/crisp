@@ -8,11 +8,16 @@ import { useEffect } from "react";
  * Blob URLs (attachments) are opened the same way, except file downloads, which
  * keep their `download` attribute.
  *
- * `window.open` is not guaranteed to produce a window: a WebView without
- * `onCreateWindow`, and a sandboxed frame without `allow-popups`, both hand back
- * null and drop the tab on the floor. When that happens the URL is navigated to
- * in place instead — the `newbrowser=ok` marker is what the APK's host watches
- * for, so the chat is not left behind.
+ * An anchor marked `data-native-link` is left alone: it carries its own
+ * `newbrowser=ok` and `target="_blank"`, so the browser opens the tab as a
+ * normal link. That is the path that survives a browser with popups blocked —
+ * `window.open` gets refused there, and a refused popup is an unclickable link.
+ *
+ * Even so, `window.open` is not guaranteed to produce a window: a WebView
+ * without `onCreateWindow`, and a sandboxed frame without `allow-popups`, both
+ * hand back null and drop the tab on the floor. When that happens the URL is
+ * navigated to in place instead — the `newbrowser=ok` marker is what the APK's
+ * host watches for, so the chat is not left behind.
  */
 export function useLinkInterceptor(): void {
   useEffect(() => {
@@ -24,7 +29,7 @@ export function useLinkInterceptor(): void {
       } catch {
         opened = null;
       }
-      if (!opened) window.location.assign(url);
+      if (!opened || opened.closed) window.location.assign(url);
     };
 
     const onClick = (event: MouseEvent) => {
@@ -37,6 +42,8 @@ export function useLinkInterceptor(): void {
         return;
       }
       if (anchor.hasAttribute("download")) return;
+      /** Self-managed link (see the note above): let the browser do it. */
+      if (anchor.hasAttribute("data-native-link")) return;
 
       let absolute: URL | null = null;
       try {
