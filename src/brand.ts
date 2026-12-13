@@ -119,6 +119,36 @@ export const BRAND_APK_NAME: Record<BrandKey, string> = {
   affmobile: "AFF Mobile",
 };
 
+/**
+ * The brand's Play Store listing.
+ *
+ * Exact package ids, not a search URL: a search puts competitors' apps next to
+ * ours and leaves the visitor to pick. Every id is under `com.otoreport.*`, and
+ * the suffix is not derivable from the brand key, so it is spelled out.
+ *
+ * `rmwindonesia` answers 404 today: the listing is hidden on Play's side, not
+ * gone. Keep the exact id — a hidden listing comes back, and the visitor should
+ * land on it rather than on the publisher's app list or a search page.
+ */
+export const BRAND_PLAY_STORE: Record<BrandKey, string> = {
+  rmwapps:
+    "https://play.google.com/store/apps/details?id=com.otoreport.myrmwapps",
+  zonaloket:
+    "https://play.google.com/store/apps/details?id=com.otoreport.zonaloketkuotaapk",
+  loketkuota:
+    "https://play.google.com/store/apps/details?id=com.otoreport.loketkuotaapp",
+  rmwindonesia:
+    "https://play.google.com/store/apps/details?id=com.otoreport.rmwindonesiaapk",
+  inframobile:
+    "https://play.google.com/store/apps/details?id=com.otoreport.appinframobile",
+  rumahpulsa:
+    "https://play.google.com/store/apps/details?id=com.otoreport.rumahpulsaapp",
+  talentamobile:
+    "https://play.google.com/store/apps/details?id=com.otoreport.talentapulsaapk",
+  affmobile:
+    "https://play.google.com/store/apps/details?id=com.otoreport.affmobile",
+};
+
 /** Primary hex color for each brand (used for spinner, etc.) */
 export const BRAND_PRIMARY_HEX: Record<BrandKey, string> = {
   rmwapps: "#0094d0",

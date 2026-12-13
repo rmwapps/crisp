@@ -1,8 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { BRAND_APK_NAME, type BrandKey } from "./brand";
-
-const PLAY_STORE_SEARCH = (appName: string) =>
-  `https://play.google.com/store/search?q=${encodeURIComponent(appName)}&c=apps`;
+import { BRAND_APK_NAME, BRAND_PLAY_STORE, type BrandKey } from "./brand";
 
 const DISMISS_KEY = "outdated-banner-dismissed";
 
@@ -53,6 +50,7 @@ export function OutdatedBanner({ brand }: { brand: BrandKey }) {
   if (dismissed) return null;
 
   const appName = BRAND_APK_NAME[brand];
+  const listing = BRAND_PLAY_STORE[brand];
 
   const dismiss = () => {
     setDismissed(true);
@@ -69,11 +67,7 @@ export function OutdatedBanner({ brand }: { brand: BrandKey }) {
         <strong>Aplikasi {appName} Anda sudah kedaluwarsa.</strong> Chat tetap
         bisa dipakai, tapi versi ini tidak lagi diperbarui — pasang versi
         terbaru dari{" "}
-        <a
-          href={PLAY_STORE_SEARCH(appName)}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
+        <a href={listing} target="_blank" rel="noopener noreferrer">
           Play Store
         </a>
         .
