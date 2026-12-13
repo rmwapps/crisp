@@ -24,3 +24,6 @@ dist-ssr
 *.sw?
 
 .playwright-cli
+
+# smoke/ output, regenerate with node smoke/shot.mjs
+smoke/*.png

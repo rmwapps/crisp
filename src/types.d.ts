@@ -18,11 +18,7 @@ declare global {
     __CRISP_AUTH?: string;
     __CRISP_CONFIG?: CrispRuntimeConfig;
 
-    // Crisp globals
-    $crisp: any;
-    CRISP_WEBSITE_ID: string;
-    CRISP_RUNTIME_CONFIG: Record<string, any>;
-    $__CRISP_INSTANCE: any;
-    $__CRISP_INCLUDED: boolean;
+    /** Agni's documented push surface */
+    $agni: any;
   }
 }

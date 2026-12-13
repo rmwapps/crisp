@@ -157,12 +157,72 @@ export function setFavicon(brand: BrandKey): void {
   }
 }
 
-export function buildThemeCSS(brand: BrandKey): string {
-  const colors = BRAND_THEMES[brand];
-  let css = ".crisp-client {\n";
-  for (const [level, rgb] of Object.entries(colors)) {
-    css += `  --crisp-color-theme-${level}: ${rgb} !important;\n`;
+// ═══════════════════════════════════════════════════════════
+//  Chat theme
+// ═══════════════════════════════════════════════════════════
+
+/** `"0,148,208"` → `"#0094d0"` */
+function tripletToHex(triplet: string): string {
+  const [r, g, b] = triplet.split(",").map((value) => Number(value.trim()));
+  const hex = (value: number) =>
+    Math.max(0, Math.min(255, Math.round(value)))
+      .toString(16)
+      .padStart(2, "0");
+  return `#${hex(r ?? 0)}${hex(g ?? 0)}${hex(b ?? 0)}`;
+}
+
+function luminance(hex: string): number {
+  const value = hex.replace("#", "");
+  const channels = [0, 2, 4].map((offset) => {
+    const raw = parseInt(value.slice(offset, offset + 2), 16) / 255;
+    return raw <= 0.04045 ? raw / 12.92 : ((raw + 0.055) / 1.055) ** 2.4;
+  });
+  return (
+    0.2126 * (channels[0] ?? 0) +
+    0.7152 * (channels[1] ?? 0) +
+    0.0722 * (channels[2] ?? 0)
+  );
+}
+
+/** WCAG contrast ratio against white. */
+function contrastOnWhite(hex: string): number {
+  return 1.05 / (luminance(hex) + 0.05);
+}
+
+/**
+ * Two accents per brand:
+ *   - `accent` is the darkest-first step of the ramp whose white text still
+ *     clears WCAG AA (4.5:1), so bubbles and the header stay readable even for
+ *     the very light ramps (loketkuota's cyan needs its 800 step);
+ *   - `bright` keeps the untouched 500 for focus rings and hairlines, where no
+ *     text sits on top.
+ */
+export function brandAccents(brand: BrandKey): {
+  accent: string;
+  bright: string;
+} {
+  const ramp = BRAND_THEMES[brand];
+  const bright = tripletToHex(ramp["500"] ?? ramp["600"]!);
+  for (const step of ["500", "600", "700", "800", "900"]) {
+    const triplet = ramp[step];
+    if (!triplet) continue;
+    const hex = tripletToHex(triplet);
+    if (contrastOnWhite(hex) >= 4.5) return { accent: hex, bright };
   }
-  css += "}";
-  return css;
+  return { accent: tripletToHex(ramp["900"]!), bright };
+}
+
+/** Push the brand palette onto :root for the global stylesheet. */
+export function applyBrandTheme(brand: BrandKey): void {
+  const { accent, bright } = brandAccents(brand);
+  const style = document.documentElement.style;
+  style.setProperty("--accent", accent);
+  style.setProperty("--accent-bright", bright);
+
+  const meta = document.querySelector<HTMLMetaElement>(
+    'meta[name="theme-color"]',
+  );
+  if (meta) meta.content = accent;
+
+  setFavicon(brand);
 }

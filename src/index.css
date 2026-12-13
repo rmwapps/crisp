@@ -1,86 +1,944 @@
 @import "tailwindcss";
 
 /* ===============================================
-   Crisp Full-Screen Override Styles
-   These override Crisp's embedded widget CSS
-   to make the chat fill the entire container.
+   Agni support chat — full-screen, brand-themed.
+
+   The brand palette is pushed onto :root at runtime
+   (src/brand.ts → applyBrandTheme), so nothing here
+   names a colour. Lay-out follows Agni's hosted
+   support page; the voice-note recorder is gone.
    =============================================== */
+
+:root {
+    --accent: #007eb1;
+    --accent-bright: #0094d0;
+    --accent-ink: #ffffff;
+    --bg: #f4f4f5;
+    --surface: #ffffff;
+    --ink: #18181b;
+    --muted: #71717a;
+    --line: #e4e4e7;
+    --agent-bubble: #ffffff;
+    --danger: #b91c1c;
+    --danger-bg: #fef2f2;
+}
+
+* {
+    box-sizing: border-box;
+}
 
 html,
 body,
 #root {
     margin: 0;
     padding: 0;
-    width: 100%;
     height: 100%;
+    width: 100%;
+}
+
+body {
+    background: var(--bg);
+    color: var(--ink);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+        sans-serif;
+    overscroll-behavior: none;
+    -webkit-text-size-adjust: 100%;
+}
+
+#root {
+    height: 100dvh;
     overflow: hidden;
 }
 
-/* --- Root Crisp container --- */
-.crisp-client {
-    position: fixed !important;
-    inset: 0 !important;
-    width: 100vw !important;
-    height: 100dvh !important;
-    z-index: 2147483000 !important;
-    display: flex !important;
-    align-items: stretch !important;
-    justify-content: stretch !important;
+.chat-app {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background: var(--bg);
 }
 
-/* --- The chatbox wrapper (inside .crisp-client) --- */
-#crisp-chatbox,
-.cc-165wh[data-hidden="false"],
-.cc-165wh:not([data-hidden="true"]) {
-    position: absolute !important;
-    inset: 0 !important;
-    width: 100% !important;
-    height: 100% !important;
-    max-width: 100% !important;
-    max-height: 100% !important;
-    display: flex !important;
-    align-items: stretch !important;
-    justify-content: stretch !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
+/* ── Header ─────────────────────────────────────── */
+
+.chat-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    flex: none;
 }
 
-/* --- The chat window panel --- */
-.cc-w7v18 {
-    width: 100% !important;
-    height: 100% !important;
-    max-width: 100% !important;
-    max-height: 100% !important;
-    position: absolute !important;
-    inset: 0 !important;
-    border-radius: 0 !important;
+.chat-mark {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    background: #ffffff26;
+    flex: none;
 }
 
-/* --- Hide the floating bubble/button area --- */
-.cc-lk42u,
-.cc-2ob4j,
-.cc-13wro[data-visible="false"],
-.cc-13wro[data-maximized="true"] {
-    /* Keep visible for the tooltip/entice bar if needed,
-     but we override positioning to be inline */
+.chat-mark svg {
+    width: 18px;
+    height: 18px;
+    fill: currentColor;
 }
 
-/* --- Override the channel dropdown position --- */
-/* Ensure the chat interface is at full height */
-.cc-1mh91 {
-    height: 100% !important;
-    max-height: 100% !important;
+/* The operator's face replaces the chat icon once someone has answered. */
+.chat-mark img {
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    object-fit: cover;
 }
 
-/* --- Ensure the message list fills available space --- */
-[class*="cc-"] .cc-1gl3c,
-[class*="cc-"] .cc-1yjqi {
-    flex: 1 1 auto !important;
-    min-height: 0 !important;
+.chat-head-text {
+    min-width: 0;
 }
 
-/* --- Hide Crisp's own scroll lock on <html> --- */
-html.cc-1rplw {
-    position: static !important;
-    overflow: auto !important;
+.chat-head h1 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.chat-head p {
+    margin: 1px 0 0;
+    font-size: 11px;
+    opacity: 0.85;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* ── Outdated-package banner ────────────────────── */
+
+/* This build reaches visitors whose Play Store package was retired. The strip
+   warns, it does not gate: the chat below stays live. Amber rather than the
+   brand accent, so it reads as a warning and not as part of the theme. */
+.outdated {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 9px 10px 9px 14px;
+    background: #fff7ed;
+    border-bottom: 1px solid #fed7aa;
+    color: #92400e;
+    flex: none;
+}
+
+.outdated-text {
+    margin: 0;
+    min-width: 0;
+    font-size: 12px;
+    line-height: 1.45;
+}
+
+.outdated-text strong {
+    font-weight: 600;
+}
+
+.outdated-text a {
+    color: inherit;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.outdated-dismiss {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    margin: -3px -2px 0 0;
+    padding: 0;
+    border: 0;
+    border-radius: 7px;
+    background: none;
+    color: inherit;
+    opacity: 0.7;
+    cursor: pointer;
+}
+
+.outdated-dismiss:hover {
+    opacity: 1;
+    background: #fed7aa80;
+}
+
+.outdated-dismiss svg {
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+}
+
+/* ── Thread ─────────────────────────────────────── */
+
+.thread {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 14px 16px 16px;
+    display: flex;
+    flex-direction: column;
+}
+
+.intro {
+    margin: auto;
+    max-width: 320px;
+    text-align: center;
+}
+
+.intro h2 {
+    margin: 0 0 4px;
+    font-size: 16px;
+}
+
+.intro p {
+    margin: 0 0 14px;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.intro button {
+    appearance: none;
+    border: 0;
+    border-radius: 8px;
+    padding: 9px 18px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+/* Bubble widths live on `.stack`, never on `.bubble`: a percentage max-width
+   inside an auto-width flex item is circular, and WebKit resolves it against
+   the indefinite box — which collapsed every bubble to one character per line.
+   The stack's max-width resolves against the row, which has a definite width. */
+
+.row {
+    display: flex;
+    margin-top: 10px;
+}
+
+.row:first-child {
+    margin-top: 0;
+}
+
+.row.out {
+    justify-content: flex-end;
+}
+
+/* Consecutive messages from one author read as one block. */
+.row.grouped {
+    margin-top: 3px;
+}
+
+.stack {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    max-width: min(80%, 520px);
+    min-width: 0;
+}
+
+.row.out .stack {
+    align-items: flex-end;
+}
+
+.bubble {
+    padding: 8px 12px;
+    border-radius: 14px;
+    font-size: 13.5px;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    box-shadow: 0 1px 2px #1c191708;
+}
+
+.row.in .bubble {
+    background: var(--agent-bubble);
+    border: 1px solid var(--line);
+    border-bottom-left-radius: 4px;
+}
+
+.row.out .bubble {
+    background: var(--accent);
+    color: var(--accent-ink);
+    border-bottom-right-radius: 4px;
+}
+
+/* The side that continues the block keeps a soft corner instead. */
+.row.grouped.in .bubble {
+    border-top-left-radius: 6px;
+}
+
+.row.grouped.out .bubble {
+    border-top-right-radius: 6px;
+}
+
+.who {
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--muted);
+    margin: 0 0 3px 2px;
+}
+
+.time {
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 3px;
+    padding: 0 2px;
+}
+
+.row.out .time {
+    text-align: right;
+}
+
+/* ── Attachments ────────────────────────────────── */
+
+/* Attachments are capped by a fixed length, never by a percentage: a
+   percentage max-width behaves as `none` during intrinsic sizing, so a large
+   photo inflated the bubble to the 520px cap and then sat at the left of a
+   stretched anchor — the gap the screenshot showed. A fixed cap keeps the
+   stack hugging its content. */
+
+.files {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    margin-top: 6px;
+    max-width: 100%;
+}
+
+.file-image {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: 240px;
+    max-height: 320px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+}
+
+.file-audio {
+    display: block;
+    width: 260px;
+    max-width: 100%;
+}
+
+.file-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    color: inherit;
+    font-size: 12px;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+.file-link:hover {
+    border-color: var(--accent-bright);
+}
+
+/* ── Markdown inside a bubble ───────────────────── */
+
+/* A markdown image is a replaced element, so its fixed cap becomes the
+   bubble's min-content width and a flex item cannot shrink below it: a 320px
+   image pushed outgoing bubbles past the screen edge on a 390px phone. The
+   `60vw` term stays under the stack's own `80%` cap on every viewport, so the
+   cap is definite (no percentage against an indefinite box) and still fits. */
+.bubble .msg-image-link {
+    display: block;
+    max-width: min(320px, 60vw);
+}
+
+.bubble .msg-image {
+    display: block;
+    width: auto;
+    height: auto;
+    /* Capped by a definite length for the same reason as .file-image. */
+    max-width: min(320px, 60vw);
+    max-height: 240px;
+    border-radius: 8px;
+    object-fit: contain;
+}
+
+.bubble .msg-code {
+    margin: 3px 0;
+    padding: 7px 9px;
+    border-radius: 8px;
+    background: #27272a;
+    color: #f4f4f5;
+    /* Stated, not inherited from the UA sheet or Tailwind's preflight: the
+       code block must read as monospace even if that reset ever moves. */
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+    font-size: 11.5px;
+    overflow-x: auto;
+    white-space: pre;
+    /* Same definite cap as a markdown image: a long `pre` line is a
+       min-content floor the bubble cannot shrink under, which used to push
+       the whole bubble past the screen edge. The tail scrolls instead. */
+    max-width: min(320px, 60vw);
+}
+
+.bubble .msg-inline-code {
+    padding: 0 3px;
+    border-radius: 4px;
+    background: #1c191714;
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+    font-size: 12px;
+}
+
+.row.out .bubble .msg-inline-code {
+    background: #ffffff2b;
+}
+
+.bubble .msg-link {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+/* Block-level markdown. The bubble is `pre-wrap`, so these elements only
+   supply the typography a chat transcript does not get from paragraphs. */
+
+.bubble .msg-h {
+    margin: 5px 0 2px;
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.bubble .msg-h:first-child {
+    margin-top: 0;
+}
+
+.bubble .msg-h1 {
+    font-size: 19px;
+}
+
+.bubble .msg-h2 {
+    font-size: 17px;
+}
+
+.bubble .msg-h3 {
+    font-size: 15.5px;
+}
+
+.bubble .msg-h4 {
+    font-size: 14.5px;
+}
+
+.bubble .msg-h5 {
+    font-size: 13.5px;
+}
+
+.bubble .msg-h6 {
+    font-size: 12.5px;
+    opacity: 0.75;
+}
+
+/* Tailwind's preflight strips list markers, so state them back explicitly. */
+.bubble ul.msg-list {
+    list-style: disc outside;
+}
+
+.bubble ol.msg-list {
+    list-style: decimal outside;
+}
+
+.bubble .msg-list {
+    margin: 4px 0;
+    padding-left: 20px;
+}
+
+.bubble .msg-list li {
+    margin: 2px 0;
+}
+
+.bubble .msg-quote {
+    margin: 4px 0;
+    padding: 1px 0 1px 9px;
+    border-left: 2px solid #18181b26;
+}
+
+.row.out .bubble .msg-quote {
+    border-left-color: #ffffff59;
+}
+
+.bubble .msg-hr {
+    margin: 7px 0;
+    border: 0;
+    border-top: 1px solid #18181b1f;
+}
+
+.row.out .bubble .msg-hr {
+    border-top-color: #ffffff40;
+}
+
+/* ── Error bar ──────────────────────────────────── */
+
+.error {
+    flex: none;
+    margin: 0 16px 8px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--danger-bg);
+    color: var(--danger);
+    font-size: 12px;
+    cursor: pointer;
+}
+
+/* ── Rating ─────────────────────────────────────── */
+
+/* Sits between the thread and the composer: the desk closes a chat and the
+   visitor is asked once, in place, without a modal. */
+.csat {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 16px 10px;
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+}
+
+.csat-title {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+}
+
+.csat-stars {
+    display: flex;
+    gap: 6px;
+}
+
+.csat-star {
+    width: 40px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 21px;
+    line-height: 1;
+    cursor: pointer;
+    transition: color 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+
+.csat-star:hover:not(:disabled),
+.csat-star.on {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.csat-star:disabled {
+    cursor: default;
+}
+
+/* ── Composer ───────────────────────────────────── */
+
+/* The border lives on the shell so the quick replies sit inside the same
+   block as the field instead of looking like a second toolbar. */
+.composer-shell {
+    flex: none;
+    border-top: 1px solid var(--line);
+    background: var(--bg);
+}
+
+.composer {
+    flex: none;
+    display: flex;
+    gap: 8px;
+    align-items: flex-end;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+    background: var(--bg);
+}
+
+.composer textarea {
+    flex: 1;
+    resize: none;
+    /* The script writes the height up to 40% of the viewport. */
+    max-height: 40vh;
+    overflow-y: hidden;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface);
+    color: inherit;
+    font: inherit;
+    outline: none;
+}
+
+.composer textarea:focus {
+    border-color: var(--accent-bright);
+}
+
+.send {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    flex: none;
+    border: 0;
+    border-radius: 10px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    cursor: pointer;
+}
+
+.send:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.send svg {
+    width: 16px;
+    height: 16px;
+    fill: currentColor;
+}
+
+.tool {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 38px;
+    flex: none;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--muted);
+    cursor: pointer;
+}
+
+.tool:hover {
+    color: var(--accent);
+    border-color: var(--accent-bright);
+}
+
+.tool:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.tool svg {
+    width: 17px;
+    height: 17px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.uploading {
+    flex: none;
+    align-self: center;
+    font-size: 11px;
+    color: var(--muted);
+}
+
+/* ── Quick replies ──────────────────────────────── */
+
+.quick {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 12px 0;
+}
+
+/* Non-blocking: an inline strip the visitor can ignore or tap away. */
+.quick-notice {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    justify-content: space-between;
+    padding: 8px 10px;
+    border: 1px solid var(--accent-bright);
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+    font-size: 12px;
+    line-height: 1.45;
+}
+
+.quick-notice p {
+    margin: 0;
+}
+
+.quick-notice .quick-link {
+    flex: none;
+}
+
+.quick-note {
+    margin: 0;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.quick-note-error {
+    color: var(--danger);
+}
+
+.quick-link {
+    border: 0;
+    padding: 0;
+    background: none;
+    color: var(--accent);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+}
+
+/* The FAQ chip sits outside the scrolling canned replies: it stays in reach
+   however far the visitor has scrolled the other chips to the right. Typing
+   hides it together with the canned replies. */
+.quick-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.quick-chips {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+}
+
+.quick-chips::-webkit-scrollbar {
+    display: none;
+}
+
+.quick-chip {
+    flex: none;
+    scroll-snap-align: start;
+    padding: 6px 11px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: 12px;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.quick-chip:hover:not(:disabled) {
+    border-color: var(--accent-bright);
+    color: var(--accent);
+}
+
+.quick-chip:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+/* The FAQ control is the same chip as the canned replies, first in the row and
+   toggled on while the full bot is open. Typing hides it with the rest. */
+.quick-chip.faq-chip {
+    border-color: color-mix(in srgb, var(--accent) 38%, var(--line));
+    color: var(--accent);
+}
+
+.quick-chip.faq-chip.on {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+}
+
+/* The five transactions, as buttons: a scroll list keeps the composer in view. */
+.quick-list {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface);
+    overflow: hidden;
+}
+
+.quick-list-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--line);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.quick-list ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: 34vh;
+    overflow-y: auto;
+}
+
+.quick-list li + li {
+    border-top: 1px solid var(--line);
+}
+
+.quick-list li button {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 100%;
+    padding: 8px 10px;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.quick-list li button:hover {
+    background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+}
+
+.quick-row-top {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+}
+
+.quick-row-top em {
+    flex: none;
+    color: var(--muted);
+    font-style: normal;
+}
+
+.quick-row-bottom {
+    font-size: 11px;
+    color: var(--muted);
+}
+
+/* ── FAQ Bot in the thread ─────────────────────── */
+
+/* The bot is a participant, not a sheet: its prompt is a normal incoming
+   bubble and the question buttons hang off that bubble, WhatsApp/Telegram
+   style. Nothing it says is posted to the support desk. */
+
+.row .stack.faq-stack {
+    width: min(92%, 560px);
+}
+
+.bubble .faq-options {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 9px;
+}
+
+.bubble .faq-options button {
+    width: 100%;
+    padding: 9px 11px;
+    border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--line));
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: 12.5px;
+    line-height: 1.4;
+    text-align: left;
+    white-space: normal;
+    cursor: pointer;
+}
+
+.bubble .faq-options button:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+}
+
+.bubble .faq-more {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--accent);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    white-space: normal;
+    cursor: pointer;
+}
+
+/* Three dots between the visitor's question and the answer: the pause that
+   makes the bot read as a reply instead of an instant re-render. */
+.bubble.faq-typing {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 12px 14px;
+}
+
+.faq-typing i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--muted);
+    animation: faq-dot 1s infinite ease-in-out;
+}
+
+.faq-typing i:nth-child(2) {
+    animation-delay: 0.15s;
+}
+
+.faq-typing i:nth-child(3) {
+    animation-delay: 0.3s;
+}
+
+@keyframes faq-dot {
+    0%,
+    60%,
+    100% {
+        opacity: 0.35;
+        transform: translateY(0);
+    }
+    30% {
+        opacity: 1;
+        transform: translateY(-3px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .faq-typing i {
+        animation: none;
+        opacity: 0.6;
+    }
+}
+
+[hidden] {
+    display: none !important;
 }

@@ -29,6 +29,14 @@ If you are developing a production application, we recommend enabling type-aware
 }
 ```
 
+## Ref (triggger push)
+
 See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
 
-This is deprecated build
+## Deprecated build
+
+This branch ships the same Agni chat as `main` plus a non-blocking warning
+above the header (`src/OutdatedBanner.tsx`): visitors on the retired app package
+are told it is out of date and pointed at the Play Store, but the chat itself
+keeps working. The banner can be dismissed for the session; it returns on the
+next app open.

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Markdown bubble smoke test</title>
+    <script src="/markdown.js"></script>
+    <style>
+      /* The fixture drops the 100%-height chain in JS, so the transcript grows
+         and the CDP clip captures all of it in one shot. */
+      body { margin: 0; background: var(--bg); }
+      .smoke-shell {
+        display: flex;
+        flex-direction: column;
+        padding: 12px 14px 20px;
+      }
+      .smoke-shell .thread {
+        padding-top: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/smoke/markdown-fixture.tsx"></script>
+  </body>
+</html>
