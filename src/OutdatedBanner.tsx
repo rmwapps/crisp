@@ -74,7 +74,7 @@ export function OutdatedBanner({ brand }: { brand: BrandKey }) {
   return (
     <aside className="outdated" role="status" ref={ref}>
       <p className="outdated-text">
-        <strong>Aplikasi {appName} Anda sudah kedaluwarsa.</strong> Chat tetap
+        <strong>Aplikasi {appName} kakak masih versi lama.</strong> Chat tetap
         bisa dipakai, tapi versi ini tidak lagi diperbarui — pasang versi
         terbaru dari{" "}
         <a
