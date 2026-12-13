@@ -7,9 +7,26 @@ import { useEffect } from "react";
  *
  * Blob URLs (attachments) are opened the same way, except file downloads, which
  * keep their `download` attribute.
+ *
+ * `window.open` is not guaranteed to produce a window: a WebView without
+ * `onCreateWindow`, and a sandboxed frame without `allow-popups`, both hand back
+ * null and drop the tab on the floor. When that happens the URL is navigated to
+ * in place instead — the `newbrowser=ok` marker is what the APK's host watches
+ * for, so the chat is not left behind.
  */
 export function useLinkInterceptor(): void {
   useEffect(() => {
+    /** A blocked popup is a lost tab; fall back to a plain navigation. */
+    const open = (url: string) => {
+      let opened: Window | null = null;
+      try {
+        opened = window.open(url, "_blank");
+      } catch {
+        opened = null;
+      }
+      if (!opened) window.location.assign(url);
+    };
+
     const onClick = (event: MouseEvent) => {
       const target = event.target as HTMLElement | null;
       const anchor = target?.closest?.("a[href]") as HTMLAnchorElement | null;
@@ -34,11 +51,11 @@ export function useLinkInterceptor(): void {
 
       if (absolute.protocol === "http:" || absolute.protocol === "https:") {
         absolute.searchParams.set("newbrowser", "ok");
-        window.open(absolute.toString(), "_blank");
+        open(absolute.toString());
         return;
       }
 
-      window.open(absolute.toString(), "_blank");
+      open(absolute.toString());
     };
 
     document.addEventListener("click", onClick, true);

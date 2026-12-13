@@ -148,6 +148,11 @@ body {
     font-weight: 700;
     text-decoration: underline;
     text-underline-offset: 2px;
+    /* A 16px-tall inline link is a miss on a phone; pad the hit box without
+       moving the line. */
+    display: inline-block;
+    padding: 7px 0;
+    margin: -7px 0;
 }
 
 .outdated-dismiss {
