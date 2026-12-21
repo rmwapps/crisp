@@ -32,6 +32,18 @@ export interface AgniMessagePage {
   total: number;
 }
 
+/**
+ * `latest` asks for the newest window of the thread (oldest first inside the
+ * page); `before` then pages backwards through older history. Without `latest`
+ * the desk answers the oldest window, which is what long threads must not load
+ * on boot.
+ */
+export interface MessagePageOptions {
+  before?: string;
+  latest?: boolean;
+  page?: number;
+}
+
 /** The operator behind a reply: what the header shows instead of a logo. */
 export interface AgniAgent {
   id?: string | null;
@@ -142,7 +154,7 @@ export interface AgniClient {
   site(): Promise<AgniSite | null>;
   resume(): Promise<AgniSession | null>;
   start(input: SessionInput): Promise<AgniSession>;
-  messages(limit?: number): Promise<AgniMessagePage>;
+  messages(limit?: number, options?: MessagePageOptions): Promise<AgniMessagePage>;
   send(body: string, attachmentIds: string[]): Promise<AgniMessage>;
   markRead(): void;
   rate(conversationId: string, score: number): Promise<void>;
@@ -318,11 +330,15 @@ export function createClient(brand: string): AgniClient {
       });
     },
 
-    messages(limit = 100) {
+    messages(limit = 100, options) {
+      const query = new URLSearchParams({ limit: String(limit) });
+      if (options?.latest) query.set("latest", "1");
+      if (options?.page && options.page > 1) query.set("page", String(options.page));
+      if (options?.before) query.set("before", options.before);
       return request<{
         data?: AgniMessage[];
         page?: { total?: number } | null;
-      }>(`/support/messages?limit=${limit}`).then((page) => {
+      }>(`/support/messages?${query.toString()}`).then((page) => {
         const data = (page && page.data) || [];
         const total =
           page && page.page && typeof page.page.total === "number"

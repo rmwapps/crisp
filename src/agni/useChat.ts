@@ -46,6 +46,19 @@ const TYPING_IDLE_MS = 700;
 const TYPING_HEARTBEAT_MS = 2500;
 const POLL_MS = 3000;
 const RECONNECT_MS = 2500;
+/** The desk caps a message page at 100; a long thread is walked in pages. */
+const MESSAGE_PAGE_LIMIT = 100;
+/** Safety ceiling: 50 pages = 5,000 messages, far beyond any real thread. */
+const MAX_HISTORY_PAGES = 50;
+
+function sortMessages(rows: AgniMessage[]): AgniMessage[] {
+  return rows.slice().sort((a, b) => {
+    const at = Date.parse(a.created_at);
+    const bt = Date.parse(b.created_at);
+    if (!Number.isNaN(at) && !Number.isNaN(bt) && at !== bt) return at - bt;
+    return a.id.localeCompare(b.id);
+  });
+}
 
 /**
  * Port of Agni's hosted support page logic.
@@ -136,7 +149,16 @@ export function useChat(
     function mergeMessage(message: AgniMessage | null, quiet: boolean) {
       if (!message || !message.id || seen.has(message.id)) return;
       seen.set(message.id, message.created_at);
-      setMessages((prev) => [...prev, message]);
+      setMessages((prev) => {
+        const last = prev[prev.length - 1];
+        if (
+          !last ||
+          Date.parse(last.created_at) <= Date.parse(message.created_at)
+        ) {
+          return [...prev, message];
+        }
+        return sortMessages([...prev, message]);
+      });
 
       if (message.author_kind === "customer") return;
       if (quiet) return;
@@ -176,37 +198,82 @@ export function useChat(
       if (next && next.name) setAgent(next);
     }
 
-    async function loadMessages(quiet = false) {
+    /**
+     * Reads the whole thread from the newest page backwards. The desk answers
+     * page 1 oldest-first by default, so a single request on a thread longer
+     * than 100 messages used to hide everything after the first 100 — including
+     * the last days of the conversation.
+     */
+    async function fetchHistory(): Promise<{
+      data: AgniMessage[];
+      total: number;
+    }> {
+      const first = await client.messages(MESSAGE_PAGE_LIMIT, { latest: true });
+      const total = first.total;
+      const pages = Math.min(
+        MAX_HISTORY_PAGES,
+        Math.max(1, Math.ceil(total / MESSAGE_PAGE_LIMIT)),
+      );
+      if (pages <= 1) return { data: sortMessages(first.data), total };
+      const rest = await Promise.all(
+        Array.from({ length: pages - 1 }, (_, index) =>
+          client.messages(MESSAGE_PAGE_LIMIT, {
+            latest: true,
+            page: index + 2,
+          }),
+        ),
+      );
+      const collected = [...first.data];
+      const ids = new Set(collected.map((row) => row.id));
+      for (const page of rest) {
+        for (const row of page.data) {
+          if (ids.has(row.id)) continue;
+          ids.add(row.id);
+          collected.push(row);
+        }
+      }
+      return { data: sortMessages(collected), total };
+    }
+
+    async function loadMessages(quiet = false, full = false) {
       /**
        * A tick cannot see a `message.deleted` frame, so the answer is the truth: a
        * message the desk no longer returns was withdrawn while the socket was
-       * down. Two guards keep that from deleting a message that is merely out of
-       * sight — the page is the oldest slice of the thread, so a message newer
-       * than its last row is below the cut rather than gone, and only ids held
-       * before the request are candidates, because a message the socket delivers
-       * meanwhile is newer than the answer.
+       * down. A poll reads the newest window, so only what that window covers
+       * may be called deleted: anything older than its first row is below the
+       * cut (already loaded or not in this answer). A message newer than the
+       * window is covered too — it was held before the request, so the desk
+       * would have returned it unless it was withdrawn. Only ids held before
+       * the request are candidates.
        */
       const held = new Set(seen.keys());
-      const page = await client.messages(100);
-      const live = new Set(page.data.map((row) => row.id));
-      const newest =
-        page.data.length > 0
-          ? Date.parse(page.data[page.data.length - 1].created_at)
-          : 0;
-      const whole = page.data.length >= page.total;
+      const history = full
+        ? await fetchHistory()
+        : await client.messages(MESSAGE_PAGE_LIMIT, { latest: true });
+      const rows = history.data;
+      const live = new Set(rows.map((row) => row.id));
+      const whole = rows.length >= history.total;
+      const oldest =
+        rows.length > 0 ? Date.parse(rows[0].created_at) : Number.NaN;
 
       const gone = new Set<string>();
       for (const id of held) {
         if (live.has(id)) continue;
+        if (whole) {
+          gone.add(id);
+          continue;
+        }
         const at = Date.parse(seen.get(id) ?? "");
-        if (whole || (!Number.isNaN(at) && at <= newest)) gone.add(id);
+        if (!Number.isNaN(at) && !Number.isNaN(oldest) && at >= oldest) {
+          gone.add(id);
+        }
       }
       if (gone.size > 0) {
         setMessages((prev) => prev.filter((message) => !gone.has(message.id)));
         for (const id of gone) seen.delete(id);
       }
 
-      for (const row of page.data) mergeMessage(row, quiet);
+      for (const row of rows) mergeMessage(row, quiet);
     }
 
     function stopPolling() {
@@ -465,7 +532,7 @@ export function useChat(
         if (cancelled) return;
         admit(session);
         try {
-          await loadMessages(true);
+          await loadMessages(true, true);
         } finally {
           // Even a failed load must not leave the FAQ waiting forever.
           if (!cancelled) setHistoryLoaded(true);
