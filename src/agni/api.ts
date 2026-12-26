@@ -157,6 +157,7 @@ export interface AgniClient {
   messages(limit?: number, options?: MessagePageOptions): Promise<AgniMessagePage>;
   send(body: string, attachmentIds: string[]): Promise<AgniMessage>;
   markRead(): void;
+  location(latitude: number, longitude: number): Promise<void>;
   rate(conversationId: string, score: number): Promise<void>;
   upload(file: Blob, name: string): Promise<string | null>;
   attachmentURL(attachment: AgniAttachment): Promise<string>;
@@ -364,6 +365,17 @@ export function createClient(brand: string): AgniClient {
 
     markRead() {
       request("/support/read", { method: "POST", body: {} }).catch(() => {});
+    },
+
+    /**
+     * The desk stores the browser GPS coordinates on the customer record and
+     * also records the request IP from the headers on this authenticated call.
+     */
+    location(latitude, longitude) {
+      return request<unknown>("/support/location", {
+        method: "PUT",
+        body: { latitude, longitude },
+      }).then(() => undefined);
     },
 
     upload(file, name) {

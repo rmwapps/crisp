@@ -125,6 +125,7 @@ export function useChat(
     /** Guards for the rating prompt: state is for render, these decide. */
     let ratingSent = 0;
     let ratingInFlight = false;
+    let locationRequested = false;
     /**
      * The conversation as of this tick. `actions.current` is built once at
      * mount, so `rate` cannot read React state — it would always see null.
@@ -459,6 +460,24 @@ export function useChat(
       }
     }
 
+    function requestLocation() {
+      if (locationRequested) return;
+      locationRequested = true;
+      if (typeof navigator === "undefined" || !navigator.geolocation) return;
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          if (cancelled) return;
+          client
+            .location(position.coords.latitude, position.coords.longitude)
+            .catch(() => {
+              // Location is optional; never interrupt the chat.
+            });
+        },
+        () => {},
+        { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 },
+      );
+    }
+
     function admit(session: AgniSession) {
       if (session.token) client.rememberToken(session.token);
       if (session.conversation) applyConversation(session.conversation);
@@ -466,6 +485,7 @@ export function useChat(
       if (operator && operator.name) setAgent(operator);
       live = true;
       setStarted(true);
+      requestLocation();
       debug("[agni-session] admitted", !!session.customer);
     }
 
